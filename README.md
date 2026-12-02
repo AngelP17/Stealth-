@@ -1,19 +1,43 @@
 # Stealth
 
-A Rust image-compression library and CLI with a strict target-size contract. Phase 1: built, tested and reviewed (35 tests; CI green on Linux, macOS and Windows). The release workflow and coverage-guided fuzzing have not been run. See [VALIDATION.md](docs/VALIDATION.md).
+A Rust image-compression library and CLI with a strict byte-budget contract. Local processing, explicit failures, no silent overwrites.
 
-## Quick start
+## Install
+
+Download the matching ZIP from [Releases](https://github.com/AngelP17/Stealth-/releases) when available, verify its SHA-256 against SHA256SUMS, and extract it. Targets: Linux x86_64, macOS Apple Silicon, Windows x86_64. On macOS, the binary is unsigned; use only a trusted build and verify its provenance before running it.
+
+Or build from source:
 
 ```sh
-cargo run -p stealth-cli -- photo.jpg --target-size 200KB
-cargo run -p stealth-cli -- ./images --target-size 100KiB --allow-resize --jobs 2 --json
+cargo build --release --locked -p stealth-cli
 ```
 
-- [Usage and CLI contract](docs/USAGE.md)
-- [Claude handoff and verification plan](docs/HANDOFF.md)
-- [Review notes](docs/REVIEW.md)
-- [Validation report](docs/VALIDATION.md)
+## Usage
 
-JPEG quality search, optional chroma subsampling and downscaling, lossless PNG/WebP encoders, typed failures, bounded batch processing, tests, fuzz target and release automation.
+```sh
+stealth photo.jpg --target-size 200KB
+stealth ./images --target-size 100KiB --allow-resize --jobs 2 --json
+stealth screenshot.png --format png --target-size 500KB
+stealth image.png --format webp --target-size 1MB
+```
 
-Private development repository. No license or public release has been selected. Passing tests are evidence for the behavior they cover, not a claim of production readiness.
+Use the extracted binary (./stealth or .\stealth.exe if not on PATH). Decimal KB = 1000 bytes; KiB = 1024 bytes. Outputs default to compressed/. Downscaling and alpha flattening are opt-in. Successful files never exceed the requested byte ceiling; failure reports the smallest sampled size. An output may be larger than its input if the target permits it.
+
+## Architecture
+
+- stealth-core: decode, validate, normalize pixels, sample quality/chroma candidates, optionally resize, return bytes and a typed report.
+- stealth-cli: non-recursive batch processing, bounded worker pool, atomic no-clobber publication, JSON reports.
+- JPEG: bounded quality sampling with chroma fallback. PNG and WebP: lossless encoders of decoded pixels (WebP uses 8-bit pixels).
+- Validation: unit/property/integration tests, cross-platform Clippy and builds, coverage-guided fuzzing, photo benchmarks, checksummed release archives.
+
+## Evidence
+
+[Phase 1 benchmark and release validation](docs/PERFORMANCE.md): 49,369 coverage-guided fuzz executions, successful Linux/macOS/Windows packaging, 10 of 12 photo JPEG target cases succeeded without resizing, and 4/4 lossless PNG fixtures retained pixel equality. Results are bounded to the tested corpus and configuration.
+
+[Usage contract](docs/USAGE.md) | [Initial validation](docs/VALIDATION.md) | [Methodology](docs/PHASE1-FINAL.md) | [Release notes](release/v0.1.0.md)
+
+## Limitations
+
+Not a global optimizer; narrow feasible quality ranges may be missed. No ICC color management, animated input, lossy WebP, or guarantee of perceptual quality. Memory caps constrain inputs, not total RSS. Benchmark timing includes process startup and I/O. Fuzzing is not proof of safety. Windows reserved names and long paths remain untested. No macOS Intel or Linux ARM binary in this release.
+
+Private development repository. No public license has been selected; do not redistribute without permission.

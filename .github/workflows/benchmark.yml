@@ -1,6 +1,9 @@
 name: Photo and memory benchmarks
 on:
   pull_request:
+    paths: ["crates/**", "Cargo.toml", "Cargo.lock", "scripts/benchmark.py", ".github/workflows/benchmark.yml"]
+  schedule:
+    - cron: "43 7 * * *"
   workflow_dispatch:
 permissions:
   contents: read
