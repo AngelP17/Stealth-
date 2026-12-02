@@ -1,0 +1,10 @@
+import assert from "node:assert/strict";
+import { mkdir, writeFile } from "node:fs/promises";
+import { makeZip } from "../public/zip.mjs";
+const blob = new Blob(["hello"]);
+await assert.rejects(makeZip([]));
+await assert.rejects(makeZip([{name:"../unsafe",blob}]));
+await assert.rejects(makeZip([{name:"same",blob},{name:"same",blob}]));
+const zip=await makeZip([{name:"hello.txt",blob},{name:"café.txt",blob:new Blob(["world"])}]);
+await mkdir(new URL("../test-results/",import.meta.url),{recursive:true});
+await writeFile(new URL("../test-results/unit.zip",import.meta.url),new Uint8Array(await zip.arrayBuffer()));

@@ -1,8 +1,10 @@
+import {makeZip} from "./zip.mjs";
 const $ = id => document.getElementById(id);
 const MAX_FILE = 32 * 1024 * 1024;
 const MAX_TOTAL = 128 * 1024 * 1024;
 const MAX_FILES = 20;
 const EXT = {jpeg:"jpg", png:"png", webp:"webp"};
+let archiveEntries = [], archiveReport = [], archiveToken = 0, preparing = false;
 let files = [], urls = [], worker = null, generation = 0, running = false, pendingCancel = null;
 const bytes = n => n >= 1024 * 1024 ? (n / (1024 * 1024)).toFixed(2) + " MiB" : n >= 1024 ? (n / 1024).toFixed(1) + " KiB" : n + " B";
 
@@ -13,6 +15,9 @@ function node(tag, text, className) {
   return element;
 }
 function releaseResults() {
+  archiveToken++; preparing=false; archiveEntries=[]; archiveReport=[];
+  $("archive").hidden=true; $("archive-link").hidden=true;
+  $("archive-link").removeAttribute("href"); $("archive-status").textContent="";
   for (const url of urls) URL.revokeObjectURL(url);
   urls = [];
   $("results").replaceChildren();
@@ -32,6 +37,8 @@ function update() {
   $("cancel").disabled = !running;
   for (const id of ["files","size","unit","format","quality","resize","alpha"]) $(id).disabled = running;
   document.querySelectorAll(".preset").forEach(button=>button.disabled=running);
+  $("archive").hidden = running || !archiveEntries.length;
+  $("prepare-archive").disabled = preparing;
   $("quality-field").hidden = $("format").value !== "jpeg";
   $("alpha-field").hidden = $("format").value !== "jpeg";
 }
@@ -60,7 +67,12 @@ function render(file, reply, index, format) {
   detail.append(node("strong",file.name));
   if (reply.ok) {
     const report = reply.report;
-    const url = URL.createObjectURL(new Blob([reply.bytes],{type:"image/"+format}));
+    const blob = new Blob([reply.bytes],{type:"image/"+format});
+    const safeStem = file.name.replace(/\.[^.]+$/, "").replace(/[^\p{L}\p{N}._-]/gu,"_").slice(0,100) || "image";
+    const filename = safeStem+"."+String(index+1)+".stealth."+EXT[format];
+    archiveEntries.push({name:filename,blob});
+    archiveReport.push({input:file.name,output:filename,status:"ok",input_bytes:file.size,...report});
+    const url = URL.createObjectURL(blob);
     urls.push(url);
     const image = node("img");
     image.src = url; image.alt = "Compressed preview"; image.loading = "lazy";
@@ -69,14 +81,34 @@ function render(file, reply, index, format) {
     detail.append(node("p",report.width+" × "+report.height+" · "+report.attempts+" attempts"+(report.resized?" · resized":""),"muted"));
     const download = node("a","Download");
     download.href = url;
-    download.download = file.name.replace(/\.[^.]+$/,"")+"."+String(index+1)+".stealth."+EXT[format];
+    download.download = filename;
     row.append(image,detail,download);
   } else {
+    archiveReport.push({input:file.name,status:"error",input_bytes:file.size,error:reply.error});
     detail.append(node("p",reply.error,"error"));
     row.append(visual,detail);
   }
   $("results").append(row);
 }
+async function prepareArchive(){
+  if(running||preparing||!archiveEntries.length)return;
+  const token=++archiveToken;
+  preparing=true;update();
+  $("archive-status").textContent="Preparing local archive…";
+  try{
+    const report=new Blob([JSON.stringify({schema_version:1,files:archiveReport},null,2)+"\n"],{type:"application/json"});
+    const blob=await makeZip([...archiveEntries,{name:"stealth-report.json",blob:report}]);
+    if(token!==archiveToken)return;
+    const url=URL.createObjectURL(blob);
+    const old=$("archive-link").getAttribute("href");
+    if(old){URL.revokeObjectURL(old);urls=urls.filter(item=>item!==old);}
+    urls.push(url);
+    $("archive-link").href=url;$("archive-link").hidden=false;
+    $("archive-status").textContent=archiveEntries.length+" image(s) + report · "+bytes(blob.size);
+  }catch(error){if(token===archiveToken)$("archive-status").textContent=String(error);}
+  finally{if(token===archiveToken){preparing=false;update();}}
+}
+$("prepare-archive").addEventListener("click",prepareArchive);
 function stop(message) {
   generation++;
   pendingCancel?.();

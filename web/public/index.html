@@ -51,6 +51,7 @@
       <progress id="progress" value="0" max="1" aria-label="Compression progress"></progress>
       <p id="status" role="status" aria-live="polite">Choose images to begin.</p>
       <div id="results"></div>
+      <div id="archive" class="archive" hidden><div><strong>Batch export</strong><p id="archive-status" role="status" class="muted"> </p><small class="muted">Successful images and a JSON report, packed locally.</small></div><div class="controls"><button id="prepare-archive" class="secondary">Prepare ZIP</button><a id="archive-link" class="archive-link" download="stealth-results.zip" hidden>Download ZIP</a></div></div>
     </section>
     <section class="details"><h2>Built for local processing.</h2><p>No accounts, upload endpoint, third-party scripts or analytics. Images stay in browser memory. Downloads are created locally; refreshing clears the session. The browser still downloads the application and its WebAssembly module from its host.</p><p>Static images only. Metadata is removed; color profiles are not preserved. Resizing, 8-bit conversion and JPEG encoding may change pixels. Very large images may exceed device memory.</p></section>
   </main>
