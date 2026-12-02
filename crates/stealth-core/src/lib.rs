@@ -67,15 +67,16 @@ impl Options {
         }
     }
 
-    fn validate(self) -> Result<(), Error> {
+    /// Checks option invariants. `compress` calls this too; front ends can call it
+    /// first to fail a whole batch before touching any input.
+    pub fn validate(self) -> Result<(), Error> {
         if self.target_bytes == 0 {
             return Err(Error::InvalidOptions("target must be positive"));
         }
-        if self.min_quality == 0
-            || self.max_quality > 100
-            || self.min_quality > self.max_quality
-        {
-            return Err(Error::InvalidOptions("quality range must be within 1..=100"));
+        if self.min_quality == 0 || self.max_quality > 100 || self.min_quality > self.max_quality {
+            return Err(Error::InvalidOptions(
+                "quality range must be within 1..=100",
+            ));
         }
         if self.min_short_edge == 0 || self.min_short_edge > MAX_DIMENSION {
             return Err(Error::InvalidOptions("invalid minimum short edge"));
@@ -186,12 +187,7 @@ fn decode(input: &[u8]) -> Result<DynamicImage, Error> {
 /// Codecs expose the encoding knobs used by the search, not an assumption of monotonicity.
 trait Codec {
     fn lossy(&self) -> bool;
-    fn encode(
-        &self,
-        image: &DynamicImage,
-        quality: u8,
-        chroma: Chroma,
-    ) -> Result<Vec<u8>, Error>;
+    fn encode(&self, image: &DynamicImage, quality: u8, chroma: Chroma) -> Result<Vec<u8>, Error>;
 }
 
 impl Codec for Format {
@@ -199,12 +195,7 @@ impl Codec for Format {
         *self == Self::Jpeg
     }
 
-    fn encode(
-        &self,
-        image: &DynamicImage,
-        quality: u8,
-        chroma: Chroma,
-    ) -> Result<Vec<u8>, Error> {
+    fn encode(&self, image: &DynamicImage, quality: u8, chroma: Chroma) -> Result<Vec<u8>, Error> {
         let mut out = Vec::new();
         let (width, height) = image.dimensions();
         match self {
@@ -216,7 +207,12 @@ impl Codec for Format {
                     Chroma::Subsampled => jpeg_encoder::SamplingFactor::F_2_2,
                 });
                 encoder
-                    .encode(rgb.as_raw(), width as u16, height as u16, jpeg_encoder::ColorType::Rgb)
+                    .encode(
+                        rgb.as_raw(),
+                        width as u16,
+                        height as u16,
+                        jpeg_encoder::ColorType::Rgb,
+                    )
                     .map_err(|e| Error::Jpeg(e.to_string()))?;
             }
             Self::Png => {
@@ -245,23 +241,41 @@ struct Candidate {
     chroma: Chroma,
 }
 
+/// Counters shared across every stage of one `compress` call.
+#[derive(Debug)]
+struct Stats {
+    attempts: usize,
+    closest: usize,
+}
+
+impl Stats {
+    const fn new() -> Self {
+        Self {
+            attempts: 0,
+            closest: usize::MAX,
+        }
+    }
+}
+
 fn probe(
     codec: &impl Codec,
     image: &DynamicImage,
     options: Options,
     chroma: Chroma,
     quality: u8,
-    attempts: &mut usize,
-    closest: &mut usize,
+    stats: &mut Stats,
     best: &mut Option<Candidate>,
 ) -> Result<(), Error> {
     let bytes = codec.encode(image, quality, chroma)?;
-    *attempts += 1;
-    *closest = (*closest).min(bytes.len());
-    if bytes.len() <= options.target_bytes
-        && best.as_ref().is_none_or(|old| quality > old.quality)
+    stats.attempts += 1;
+    stats.closest = stats.closest.min(bytes.len());
+    if bytes.len() <= options.target_bytes && best.as_ref().is_none_or(|old| quality > old.quality)
     {
-        *best = Some(Candidate { bytes, quality, chroma });
+        *best = Some(Candidate {
+            bytes,
+            quality,
+            chroma,
+        });
     }
     Ok(())
 }
@@ -274,8 +288,7 @@ fn search_stage(
     image: &DynamicImage,
     options: Options,
     chroma: Chroma,
-    attempts: &mut usize,
-    closest: &mut usize,
+    stats: &mut Stats,
 ) -> Result<Option<Candidate>, Error> {
     let mut best = None;
     let mut seen = BTreeSet::new();
@@ -289,17 +302,28 @@ fn search_stage(
             (hi - (hi - lo) * i / (coarse - 1)) as u8
         };
         if seen.insert(q) {
-            probe(codec, image, options, chroma, q, attempts, closest, &mut best)?;
-            if best.as_ref().is_some_and(|b| b.quality == options.max_quality) {
+            probe(codec, image, options, chroma, q, stats, &mut best)?;
+            if best
+                .as_ref()
+                .is_some_and(|b| b.quality == options.max_quality)
+            {
                 return Ok(best);
             }
         }
     }
     if codec.lossy() {
         while seen.len() < PROBES_PER_STAGE {
-            let Some(current) = best.as_ref().map(|b| b.quality) else { break };
-            let next = seen.range((std::ops::Bound::Excluded(current), std::ops::Bound::Unbounded))
-                .next().copied().unwrap_or(options.max_quality);
+            let Some(current) = best.as_ref().map(|b| b.quality) else {
+                break;
+            };
+            let next = seen
+                .range((
+                    std::ops::Bound::Excluded(current),
+                    std::ops::Bound::Unbounded,
+                ))
+                .next()
+                .copied()
+                .unwrap_or(options.max_quality);
             if next <= current.saturating_add(1) {
                 break;
             }
@@ -307,10 +331,23 @@ fn search_stage(
             if !seen.insert(q) {
                 break;
             }
-            probe(codec, image, options, chroma, q, attempts, closest, &mut best)?;
+            probe(codec, image, options, chroma, q, stats, &mut best)?;
         }
     }
     Ok(best)
+}
+
+/// True when any pixel is not fully opaque. Checks in the native sample type so no
+/// full-size converted copy is allocated.
+fn has_transparency(image: &DynamicImage) -> bool {
+    match image {
+        DynamicImage::ImageLumaA8(i) => i.pixels().any(|p| p[1] != u8::MAX),
+        DynamicImage::ImageRgba8(i) => i.pixels().any(|p| p[3] != u8::MAX),
+        DynamicImage::ImageLumaA16(i) => i.pixels().any(|p| p[1] != u16::MAX),
+        DynamicImage::ImageRgba16(i) => i.pixels().any(|p| p[3] != u16::MAX),
+        DynamicImage::ImageRgba32F(i) => i.pixels().any(|p| p[3] < 1.0),
+        _ => false,
+    }
 }
 
 fn flatten_white(image: &DynamicImage) -> DynamicImage {
@@ -341,8 +378,7 @@ pub fn compress(input: &[u8], options: Options) -> Result<Encoded, Error> {
     options.validate()?;
     let decoded = decode(input)?;
     let (original_width, original_height) = decoded.dimensions();
-    let has_alpha = decoded.color().has_alpha()
-        && decoded.to_rgba16().pixels().any(|p| p[3] != u16::MAX);
+    let has_alpha = has_transparency(&decoded);
     if options.format == Format::Jpeg && has_alpha && !options.flatten_alpha {
         return Err(Error::AlphaLoss);
     }
@@ -359,13 +395,16 @@ pub fn compress(input: &[u8], options: Options) -> Result<Encoded, Error> {
         original
     };
     let mut dimensions = (original_width, original_height);
-    let mut attempts = 0;
-    let mut closest = usize::MAX;
+    let mut stats = Stats::new();
     for step in 0..=MAX_RESIZE_STEPS {
         let resized = step > 0;
         let reduced;
         let frame = if resized {
-            reduced = original.resize_exact(dimensions.0, dimensions.1, image::imageops::FilterType::Lanczos3);
+            reduced = original.resize_exact(
+                dimensions.0,
+                dimensions.1,
+                image::imageops::FilterType::Lanczos3,
+            );
             &reduced
         } else {
             &original
@@ -376,9 +415,9 @@ pub fn compress(input: &[u8], options: Options) -> Result<Encoded, Error> {
             &[Chroma::Full]
         };
         for &chroma in chromas {
-            if let Some(candidate) = search_stage(
-                &options.format, frame, options, chroma, &mut attempts, &mut closest,
-            )? {
+            if let Some(candidate) =
+                search_stage(&options.format, frame, options, chroma, &mut stats)?
+            {
                 let report = Report {
                     input_bytes: input.len(),
                     output_bytes: candidate.bytes.len(),
@@ -390,11 +429,14 @@ pub fn compress(input: &[u8], options: Options) -> Result<Encoded, Error> {
                     format: options.format,
                     quality: options.format.lossy().then_some(candidate.quality),
                     chroma: options.format.lossy().then_some(candidate.chroma),
-                    attempts,
+                    attempts: stats.attempts,
                     resized,
                     flattened_alpha,
                 };
-                return Ok(Encoded { bytes: candidate.bytes, report });
+                return Ok(Encoded {
+                    bytes: candidate.bytes,
+                    report,
+                });
             }
         }
         if !options.allow_resize {
@@ -407,7 +449,7 @@ pub fn compress(input: &[u8], options: Options) -> Result<Encoded, Error> {
     }
     Err(Error::TargetUnreachable {
         target_bytes: options.target_bytes,
-        closest_bytes: closest,
+        closest_bytes: stats.closest,
     })
 }
 
@@ -418,7 +460,9 @@ mod tests {
     struct NonMonotonic;
 
     impl Codec for NonMonotonic {
-        fn lossy(&self) -> bool { true }
+        fn lossy(&self) -> bool {
+            true
+        }
 
         fn encode(&self, _: &DynamicImage, q: u8, _: Chroma) -> Result<Vec<u8>, Error> {
             Ok(vec![0; if q == 80 || q == 90 { 10 } else { 100 }])
@@ -430,15 +474,19 @@ mod tests {
         let mut options = Options::new(20, Format::Jpeg);
         options.min_quality = 60;
         options.max_quality = 100;
-        let mut attempts = 0;
-        let mut closest = usize::MAX;
+        let mut stats = Stats::new();
         let result = search_stage(
-            &NonMonotonic, &DynamicImage::new_rgb8(1, 1), options,
-            Chroma::Full, &mut attempts, &mut closest,
-        ).unwrap().unwrap();
+            &NonMonotonic,
+            &DynamicImage::new_rgb8(1, 1),
+            options,
+            Chroma::Full,
+            &mut stats,
+        )
+        .unwrap()
+        .unwrap();
         assert_eq!(result.quality, 90);
-        assert!(attempts <= PROBES_PER_STAGE);
-        assert_eq!(closest, 10);
+        assert!(stats.attempts <= PROBES_PER_STAGE);
+        assert_eq!(stats.closest, 10);
     }
 
     #[test]

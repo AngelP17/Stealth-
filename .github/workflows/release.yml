@@ -26,7 +26,7 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: ${{ matrix.target }}
-      - run: cargo build --release -p stealth-cli --target ${{ matrix.target }}
+      - run: cargo build --release --locked -p stealth-cli --target ${{ matrix.target }}
       - uses: actions/upload-artifact@v4
         with:
           name: stealth-${{ matrix.target }}
@@ -46,6 +46,8 @@ jobs:
           mkdir dist
           for dir in artifacts/*; do
             name="$(basename "$dir")"
+            # upload-artifact drops the executable bit; restore it before zipping.
+            chmod +x "$dir"/stealth 2>/dev/null || true
             (cd "$dir" && zip -r "../../dist/$name.zip" .)
           done
           (cd dist && sha256sum *.zip > SHA256SUMS)

@@ -23,8 +23,15 @@ fn main() {
         }
         times.sort_unstable();
         match output.unwrap() {
-            Ok(result) => println!("target={},median_us={},bytes={},attempts={},width={},height={}",
-                target, times[2], result.bytes.len(), result.report.attempts, result.report.width, result.report.height),
+            Ok(result) => println!(
+                "target={},median_us={},bytes={},attempts={},width={},height={}",
+                target,
+                times[2],
+                result.bytes.len(),
+                result.report.attempts,
+                result.report.width,
+                result.report.height
+            ),
             Err(error) => println!("target={},median_us={},error={}", target, times[2], error),
         }
     }

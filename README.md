@@ -1,6 +1,6 @@
 # Stealth
 
-A Rust image-compression library and CLI with a strict target-size contract. Phase 1 prototype, not yet validated.
+A Rust image-compression library and CLI with a strict target-size contract. Phase 1: built, tested and reviewed on Linux (35 tests passing); GitHub Actions, macOS, Windows and coverage-guided fuzzing are not yet verified. See [VALIDATION.md](docs/VALIDATION.md).
 
 ## Quick start
 
@@ -12,7 +12,8 @@ cargo run -p stealth-cli -- ./images --target-size 100KiB --allow-resize --jobs 
 - [Usage and CLI contract](docs/USAGE.md)
 - [Claude handoff and verification plan](docs/HANDOFF.md)
 - [Review notes](docs/REVIEW.md)
+- [Validation report](docs/VALIDATION.md)
 
 JPEG quality search, optional chroma subsampling and downscaling, lossless PNG/WebP encoders, typed failures, bounded batch processing, tests, fuzz target and release automation.
 
-Private development repository. No license or public release has been selected. Do not infer production readiness from the presence of a test suite or workflow.
+Private development repository. No license or public release has been selected. Passing tests are evidence for the behavior they cover, not a claim of production readiness.
