@@ -1,0 +1,28 @@
+name: WASM lockfile candidate
+on:
+  push:
+    branches: [chatgpt/wasm-lockfile-proof]
+    paths: ['.github/workflows/wasm-lock-candidate.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  lock:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Generate real browser dependency lock
+        run: |
+          cargo generate-lockfile --manifest-path web/wasm/Cargo.toml
+          cargo metadata --locked --no-deps --manifest-path web/wasm/Cargo.toml > /dev/null
+          sha256sum web/wasm/Cargo.lock
+          echo 'STEALTH_LOCK_BEGIN'
+          cat web/wasm/Cargo.lock
+          echo 'STEALTH_LOCK_END'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: browser-cargo-lock
+          path: web/wasm/Cargo.lock
+          if-no-files-found: error
