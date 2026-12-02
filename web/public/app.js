@@ -85,6 +85,9 @@ function render(file, reply, index, format) {
     const download = node("a","Download");
     download.href = downloadUrl;
     download.download = filename;
+    if (format === "webp") {
+      detail.append(node("p","If your browser opens WebP instead of saving it, use Prepare ZIP to download the original compressed bytes.","muted"));
+    }
     row.append(image,detail,download);
   } else {
     archiveReport.push({input:file.name,status:"error",input_bytes:file.size,error:reply.error});
