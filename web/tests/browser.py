@@ -1,5 +1,7 @@
 """Real WASM/browser smoke tests. Run after building the static dist directory."""
 import functools
+import io
+import zipfile
 import json
 import os
 import time
@@ -34,11 +36,11 @@ def choose(page, *files):
     ])
 
 
-def capture_download(page):
+def capture_download(page, name="Download"):
     # A download isn't a document navigation. Firefox can finish the pointer
     # action yet leave Playwright waiting for a navigation that never commits.
     # Use the real pointer and await the download event, not a DOM bypass.
-    link = page.get_by_role("link", name="Download")
+    link = page.get_by_role("link", name=name, exact=True)
     expect(link).to_be_visible()
     link.scroll_into_view_if_needed()
     box = link.bounding_box()
@@ -70,6 +72,17 @@ def run(page, name, layout):
     assert len(output) <= 10000
     assert output.startswith(b"\xff\xd8")
     page.screenshot(path=str(EVIDENCE / f"{name}-{layout}-mixed-results.png"), full_page=True)
+    page.get_by_role("button", name="Prepare ZIP").click()
+    expect(page.get_by_role("link", name="Download ZIP")).to_be_visible()
+    archive = capture_download(page, "Download ZIP")
+    with zipfile.ZipFile(io.BytesIO(archive)) as zipped:
+        assert zipped.testzip() is None
+        assert len(zipped.namelist()) == 2
+        image = next(name for name in zipped.namelist() if name.endswith(".jpg"))
+        assert zipped.read(image) == output
+        report = json.loads(zipped.read("stealth-report.json"))
+        assert [entry["status"] for entry in report["files"]] == ["ok", "error"]
+    page.screenshot(path=str(EVIDENCE / f"{name}-{layout}-batch-export.png"), full_page=True)
     # Alpha is rejected by default, but explicitly flattening it is supported.
     choose(page, ("alpha.png", png(True)))
     page.locator("#start").click()

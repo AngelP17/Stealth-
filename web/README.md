@@ -17,6 +17,7 @@ Open http://localhost:8000. Serve over HTTP(S), not file://. The wasm-bindgen CL
 - JPEG quality floor, opt-in downscaling and alpha flattening.
 - Sequential background-worker processing, per-file progress, cancellation, timeout and individual error reports.
 - Output previews, actual byte sizes, dimensions and downloads.
+- Local batch ZIP export of successful outputs with a versioned JSON report (including failures). ZIP uses STORE, UTF-8 filenames, CRC32 and a bounded archive size. The target applies to each image, not the archive. Preparing an archive can consume additional browser memory; clearing results invalidates pending archive generation. Browser and independent ZIP checks verify the generated archive.
 - Input caps: 32 MiB per file, 20 files, 128 MiB aggregate input and aggregate output budget. Device memory is not hard-capped. Worker termination releases its WASM heap, subject to browser GC.
 - Content Security Policy blocks third-party scripts and cross-origin network calls from the document. Same-origin static asset fetches are required. The implementation contains no upload requests; deployment host and response headers remain part of the trust boundary.
 
