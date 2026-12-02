@@ -1,16 +1,16 @@
 # Claude handoff: Phase 1 prototype
 
 ## Status
-Phase 1 has been built, tested and reviewed on Linux with stable Rust 1.97.0; see [VALIDATION.md](VALIDATION.md) for every measured result and the list of things still not verified. The original prototype (commit `3738139`) was written without a compiler; the review pass fixed 9 issues found by actually running it. GitHub Actions has not run yet, macOS and Windows are untested, and the real `cargo-fuzz` target has not run (nightly was unavailable). Repository is private. No license or public release has been selected.
+Phase 1 has been built, tested and reviewed on Linux with stable Rust 1.97.0; see [VALIDATION.md](VALIDATION.md) for every measured result and the list of things still not verified. The original prototype (commit `3738139`) was written without a compiler; the review pass fixed 9 issues found by actually running it. The CI workflow ran on Linux, macOS and Windows and is green (its first run found two platform bugs, now fixed); the release workflow has not run, and the real `cargo-fuzz` target has not run (nightly was unavailable). Repository is private. No license or public release has been selected.
 
 ### Review checklist (first review tasks below)
 1. Lockfile generated and committed, `--locked` in CI: done.
 2. fmt, tests, Clippy: done, all green on Linux.
-3. Input validation list: done except Windows paths (not testable here).
+3. Input validation list: done on Linux; macOS and Windows run the platform-applicable subset in CI. Windows reserved names and long paths are untested.
 4. Color and alpha behavior verified; peak RSS profiled on 16 MP inputs. Decoder allocation hardening is still open for untrusted-input use.
 5. Benchmark: run on a synthetic fixture only. Photo corpus and encoder comparisons still open.
 6. Fuzzing: not run; a deterministic mutation stress test (4.15 M iterations, no failures) is the stand-in.
-7. CI matrix and release artifacts: configured and syntax-checked, never executed. Do not tag a release until CI is green.
+7. CI matrix: green on all three operating systems. Release artifacts: configured and syntax-checked, never executed. Do not tag a release until the release workflow has been exercised and you approve it.
 
 ## Architecture
 - stealth-core: byte input -> validation and static image decoding -> bounded candidate search -> byte output plus report or typed error.

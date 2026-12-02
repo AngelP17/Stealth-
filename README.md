@@ -1,6 +1,6 @@
 # Stealth
 
-A Rust image-compression library and CLI with a strict target-size contract. Phase 1: built, tested and reviewed on Linux (35 tests passing); GitHub Actions, macOS, Windows and coverage-guided fuzzing are not yet verified. See [VALIDATION.md](docs/VALIDATION.md).
+A Rust image-compression library and CLI with a strict target-size contract. Phase 1: built, tested and reviewed (35 tests; CI green on Linux, macOS and Windows). The release workflow and coverage-guided fuzzing have not been run. See [VALIDATION.md](docs/VALIDATION.md).
 
 ## Quick start
 

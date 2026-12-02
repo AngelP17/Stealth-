@@ -18,4 +18,4 @@ Status of the items from the original static review. Measured evidence is in [VA
 - Decoder allocation behavior: dimension and size caps are enforced before decoding, and peak RSS stayed under about 350 MiB on 16 MP inputs, but limits are not a sandbox. Isolate or harden further if untrusted input becomes a product requirement.
 - Color profiles: ICC data is neither read nor written.
 - The search optimizes sampled encoder quality per stage, not perceptual similarity or a global optimum. Full chroma takes priority over a higher numeric quality with subsampling, by design. If the floor fails and no coarse sample fits, a narrow feasible island can be missed.
-- CI results on Linux, macOS and Windows; real `cargo-fuzz` run; photo-corpus benchmark and comparison against other encoders; action SHA pinning; MSRV.
+- Release workflow run; real `cargo-fuzz` run; photo-corpus benchmark and comparison against other encoders; action SHA pinning; MSRV.

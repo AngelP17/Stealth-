@@ -9,7 +9,7 @@ Everything below was run, not assumed. Anything not run is listed under "Not ver
 | Base commit | `3738139` (ChatGPT prototype) |
 | Toolchain | stable rustc 1.97.0 (2d8144b78 2026-07-07), cargo 1.97.0 |
 | Machine | Linux x86_64 VM, 2 vCPU Intel Xeon @ 2.10 GHz, 8 GB RAM |
-| OS coverage | Linux only. macOS and Windows were not exercised. |
+| OS coverage | Linux locally. macOS and Windows through GitHub Actions: fmt, tests, Clippy and release build were green on all three at commit `547fa26`. |
 
 ## Gate results
 
@@ -50,6 +50,8 @@ The prototype compiled on the first attempt. One of its nine original tests fail
 7. **Invalid options such as `--min-short-edge 0`** were reported per file (exit 1). They now fail the whole run up front (exit 2) via the now-public `Options::validate`.
 8. **Transparency check allocated a full 16-bit RGBA copy** (up to 128 MiB at the pixel cap). It now inspects the native pixel type with no allocation.
 9. **CI:** `cargo test --all-targets` runs the custom benchmark in debug mode (about 60 s per OS). Switched to `cargo test --workspace`. Release packaging also restores the executable bit that `upload-artifact` strips.
+10. **macOS CI failure (found by the first Actions run):** the non-UTF-8 path test could not create its fixture, because APFS rejects non-UTF-8 file names (`Illegal byte sequence`). The test now runs on Linux only; the behavior it covers is unchanged.
+11. **Windows CI failure (found by the first Actions run):** `unused_mut` under `-D warnings` in `new_temp`, introduced by the umask fix, because the only use of the mutable builder was in the Unix-only branch. `new_temp` is now split into `cfg(unix)` and `cfg(not(unix))` versions. Before pushing the fix I reproduced the exact error by simulating the non-Unix branch on Linux, and confirmed the fixed code is clean.
 
 ## Contract validation
 
@@ -106,11 +108,10 @@ Observed memory stays under about 350 MiB at the caps, but the limits are input 
 
 ## Not verified
 
-- **GitHub Actions has never run.** No CI results exist for this repository. The workflow YAML parses and the same commands pass locally on Linux.
-- **macOS and Windows** were not tested. The code uses portable APIs, Unix-only tests are `cfg(unix)`, and output-name collisions are checked case-insensitively, but none of that is proven.
+- **Platform test coverage is uneven.** The CI test job passes on Linux, macOS and Windows, but some CLI tests are platform-gated: Linux runs all 12, macOS 11 (no non-UTF-8 test), Windows 9 (no umask, symlink or non-UTF-8 tests). Windows path edge cases such as reserved names and long paths are untested.
 - **`cargo-fuzz`** was not run (see above).
 - **Minimum supported Rust version** is unknown; only 1.97.0 was used (the code uses `Option::is_none_or`, which needs 1.82 or newer).
-- **Release workflow** (tag, build matrix, draft release) was not exercised. Action versions are not pinned to commit SHAs.
+- **Release workflow** (tag, build matrix, zip, draft release) was not exercised; only the CI workflow has run. Action versions are not pinned to commit SHAs.
 - **Photo-quality behavior.** All fixtures are synthetic. Quality is an encoder setting, not a perceptual score.
 - **Color management.** ICC profiles are neither read nor written; metadata is dropped by design.
 - **Search limitation (known, by design).** If no coarse sample fits the target, a narrow feasible quality island between samples can be missed. The result is still safe (never over target); it can only report unreachable when a candidate might exist.
