@@ -97,15 +97,19 @@ fn show(path: &Path) -> String {
 
 /// Temporary file in the output directory. `NamedTempFile` defaults to mode 0600 on Unix,
 /// which would leave every result unreadable to other users regardless of umask.
+#[cfg(unix)]
 fn new_temp(parent: &Path) -> std::io::Result<tempfile::NamedTempFile> {
+    use std::os::unix::fs::PermissionsExt;
     let mut builder = tempfile::Builder::new();
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::PermissionsExt;
-        // Subject to the process umask, exactly like any other newly created file.
-        builder.permissions(fs::Permissions::from_mode(0o666));
-    }
+    // Subject to the process umask, exactly like any other newly created file.
+    builder.permissions(fs::Permissions::from_mode(0o666));
     builder.tempfile_in(parent)
+}
+
+/// Non-Unix platforms have no mode bits to widen; the default is already correct there.
+#[cfg(not(unix))]
+fn new_temp(parent: &Path) -> std::io::Result<tempfile::NamedTempFile> {
+    tempfile::Builder::new().tempfile_in(parent)
 }
 
 /// Explicit arguments follow symlinks; directory scans below do not (see `collect_inputs`).

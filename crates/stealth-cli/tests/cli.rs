@@ -440,7 +440,9 @@ fn outputs_follow_the_umask_instead_of_being_private() {
     );
 }
 
-#[cfg(unix)]
+// Linux only: macOS (APFS/HFS+) rejects non-UTF-8 file names outright (EILSEQ), so the fixture
+// cannot even be created there, and Windows paths are UTF-16.
+#[cfg(target_os = "linux")]
 #[test]
 fn non_utf8_paths_do_not_panic_or_abort_the_batch() {
     use std::os::unix::ffi::OsStrExt;
