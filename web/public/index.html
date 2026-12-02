@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Compress JPEG, PNG and WebP images to a precise byte budget on your device. No image uploads.">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src blob: 'self'; connect-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
+  <title>Stealth | Local image compression</title>
+  <link rel="stylesheet" href="./style.css">
+  <script type="module" src="./app.js"></script>
+</head>
+<body>
+  <header class="top"><a class="brand" href="./">STEALTH<span>.</span></a><span class="privacy"><span class="dot"></span> Local processing</span></header>
+  <main>
+    <section class="intro">
+      <p class="eyebrow">IMAGE COMPRESSION / WEB PREVIEW</p>
+      <h1>Smaller files.<br>Still yours.</h1>
+      <p>Set a maximum file size. Compress on your device with the same Rust engine as the Stealth CLI. Your images are not uploaded.</p>
+    </section>
+    <div class="workspace">
+      <section class="panel" aria-labelledby="files-title">
+        <h2 id="files-title">01 / Choose images</h2>
+        <div id="dropzone" class="dropzone">
+          <span class="upload-symbol" aria-hidden="true">↑</span>
+          <strong>Drop images here</strong>
+          <label class="pick" for="files">Browse files</label>
+          <input id="files" type="file" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp" multiple>
+          <small>JPEG, PNG, WebP · 32 MiB per file · 20 files maximum</small>
+        </div>
+        <p id="selection" class="muted">No images selected.</p>
+        <ul id="queue" class="queue"></ul>
+        <button id="clear" class="secondary" disabled>Clear selection</button>
+      </section>
+      <section class="panel" aria-labelledby="settings-title">
+        <h2 id="settings-title">02 / Compression settings</h2>
+        <label for="size">Maximum output size</label>
+        <div class="target"><input id="size" type="number" min="1" max="16000" step="1" value="200" required><select id="unit" aria-label="Size unit"><option value="1000">KB</option><option value="1024">KiB</option></select></div>
+        <div class="presets" aria-label="Quick sizes"><button class="secondary preset" data-size="100">100 KB</button><button class="secondary preset" data-size="200">200 KB</button><button class="secondary preset" data-size="500">500 KB</button></div>
+        <label for="format">Output format</label>
+        <select id="format"><option value="jpeg">JPEG · adjustable quality</option><option value="png">PNG · lossless encoding</option><option value="webp">WebP · lossless, 8-bit</option></select>
+        <div id="quality-field"><label for="quality">Minimum JPEG quality <output id="quality-value">40</output></label><input id="quality" type="range" min="1" max="95" value="40"></div>
+        <label class="check"><input id="resize" type="checkbox"> Allow downscaling to meet the target</label>
+        <label class="check" id="alpha-field"><input id="alpha" type="checkbox"> Flatten transparency onto white (JPEG)</label>
+        <p class="muted">A target is a ceiling, not a guarantee that every image will fit. The engine reports an error if no sampled candidate fits.</p>
+        <div class="controls"><button id="start" disabled>Compress images</button><button id="cancel" class="secondary" disabled>Cancel</button></div>
+      </section>
+    </div>
+    <section class="panel results" aria-labelledby="results-title">
+      <div class="result-heading"><h2 id="results-title">03 / Results</h2><span id="progress-label" class="muted">Ready</span></div>
+      <progress id="progress" value="0" max="1" aria-label="Compression progress"></progress>
+      <p id="status" role="status" aria-live="polite">Choose images to begin.</p>
+      <div id="results"></div>
+    </section>
+    <section class="details"><h2>Built for local processing.</h2><p>No accounts, upload endpoint, third-party scripts or analytics. Images stay in browser memory. Downloads are created locally; refreshing clears the session. The browser still downloads the application and its WebAssembly module from its host.</p><p>Static images only. Metadata is removed; color profiles are not preserved. Resizing, 8-bit conversion and JPEG encoding may change pixels. Very large images may exceed device memory.</p></section>
+  </main>
+  <footer>Stealth / Phase 2 preview <span>Rust + WebAssembly</span></footer>
+</body>
+</html>

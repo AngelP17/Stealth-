@@ -1,0 +1,138 @@
+const $ = id => document.getElementById(id);
+const MAX_FILE = 32 * 1024 * 1024;
+const MAX_TOTAL = 128 * 1024 * 1024;
+const MAX_FILES = 20;
+const EXT = {jpeg:"jpg", png:"png", webp:"webp"};
+let files = [], urls = [], worker = null, generation = 0, running = false;
+const bytes = n => n >= 1024 * 1024 ? (n / (1024 * 1024)).toFixed(2) + " MiB" : n >= 1024 ? (n / 1024).toFixed(1) + " KiB" : n + " B";
+
+function node(tag, text, className) {
+  const element = document.createElement(tag);
+  if (text !== undefined) element.textContent = text;
+  if (className) element.className = className;
+  return element;
+}
+function releaseResults() {
+  for (const url of urls) URL.revokeObjectURL(url);
+  urls = [];
+  $("results").replaceChildren();
+  $("progress").value = 0;
+  $("progress-label").textContent = "Ready";
+}
+function update() {
+  $("queue").replaceChildren();
+  files.forEach(file => {
+    const row = node("li");
+    row.append(node("span",file.name),node("span",bytes(file.size)));
+    $("queue").append(row);
+  });
+  $("selection").textContent = files.length ? files.length + " selected · " + bytes(files.reduce((sum,f)=>sum+f.size,0)) : "No images selected.";
+  $("start").disabled = running || !files.length;
+  $("clear").disabled = running || !files.length;
+  $("cancel").disabled = !running;
+  for (const id of ["files","size","unit","format","quality","resize","alpha"]) $(id).disabled = running;
+  document.querySelectorAll(".preset").forEach(button=>button.disabled=running);
+  $("quality-field").hidden = $("format").value !== "jpeg";
+  $("alpha-field").hidden = $("format").value !== "jpeg";
+}
+function select(incoming) {
+  if (running) return;
+  const accepted = [], rejected = [];
+  let total = 0;
+  for (const f of incoming) {
+    if (!/\.(jpe?g|png|webp)$/i.test(f.name) || f.size === 0 || f.size > MAX_FILE ||
+        accepted.length >= MAX_FILES || total + f.size > MAX_TOTAL) {
+      rejected.push(f.name);
+      continue;
+    }
+    accepted.push(f); total += f.size;
+  }
+  files = accepted;
+  releaseResults();
+  update();
+  $("status").textContent = rejected.length ? "Skipped " + rejected.length + " unsupported, oversized or excess files. " + accepted.length + " accepted." : accepted.length ? "Ready to compress." : "Choose images to begin.";
+}
+function render(file, reply, index, format) {
+  const row = node("article",undefined,"result");
+  row.dataset.state = reply.ok ? "ok" : "error";
+  const visual = node("span","—","muted");
+  const detail = node("div");
+  detail.append(node("strong",file.name));
+  if (reply.ok) {
+    const report = reply.report;
+    const url = URL.createObjectURL(new Blob([reply.bytes],{type:"image/"+format}));
+    urls.push(url);
+    const image = node("img");
+    image.src = url; image.alt = "Compressed preview"; image.loading = "lazy";
+    const delta = 100 * (1-report.output_bytes/file.size);
+    detail.append(node("p",bytes(file.size)+" → "+bytes(report.output_bytes)+" · "+(delta>=0?delta.toFixed(1)+"% smaller":(-delta).toFixed(1)+"% larger")));
+    detail.append(node("p",report.width+" × "+report.height+" · "+report.attempts+" attempts"+(report.resized?" · resized":""),"muted"));
+    const download = node("a","Download");
+    download.href = url;
+    download.download = file.name.replace(/\.[^.]+$/,"")+"."+String(index+1)+".stealth."+EXT[format];
+    row.append(image,detail,download);
+  } else {
+    detail.append(node("p",reply.error,"error"));
+    row.append(visual,detail);
+  }
+  $("results").append(row);
+}
+function stop(message) {
+  generation++;
+  worker?.terminate(); worker=null;
+  running=false;
+  $("status").textContent=message;
+  update();
+}
+async function start() {
+  if (running || !files.length) return;
+  const target = Number($("size").value)*Number($("unit").value);
+  if (!Number.isInteger(target)||target<1000||target>16*1024*1024||target*files.length>MAX_TOTAL) {
+    $("status").textContent="Enter a valid size; the combined output budget must not exceed 128 MiB.";
+    return;
+  }
+  const options={target,format:$("format").value,quality:Number($("quality").value),resize:$("resize").checked,alpha:$("alpha").checked};
+  const snapshot=[...files]; const token=++generation;
+  running=true; releaseResults(); update();
+  $("progress").max=snapshot.length;
+  let successes=0;
+  try {
+    worker=new Worker(new URL("./worker.js",import.meta.url),{type:"module"});
+    for(let i=0;i<snapshot.length;i++){
+      if(token!==generation)return;
+      $("progress-label").textContent=(i+1)+" / "+snapshot.length;
+      $("status").textContent="Compressing "+snapshot[i].name;
+      const input=await snapshot[i].arrayBuffer();
+      if(token!==generation)return;
+      const reply=await new Promise((resolve,reject)=>{
+        const current=worker;
+        let timer;
+        const finish=(fn,value)=>{clearTimeout(timer);current.onmessage=null;current.onerror=null;current.onmessageerror=null;fn(value);};
+        current.onmessage=event=>{if(event.data.id===i)finish(resolve,event.data);};
+        current.onerror=()=>finish(reject,new Error("Compression worker failed. Reload or try a smaller image."));
+        current.onmessageerror=()=>finish(reject,new Error("Invalid worker response"));
+        timer=setTimeout(()=>finish(reject,new Error("Compression timed out after 60 seconds. Try a smaller image.")),60000);
+        current.postMessage({id:i,bytes:input,options},[input]);
+      });
+      if(token!==generation)return;
+      render(snapshot[i],reply,i,options.format);
+      successes+=Number(reply.ok);
+      $("progress").value=i+1;
+    }
+    if(token===generation){$("progress-label").textContent="Finished";stop(successes+" of "+snapshot.length+" compressed successfully.");}
+  }catch(error){
+    if(token===generation){$("progress-label").textContent="Stopped";stop(String(error));}
+  }
+}
+$("files").addEventListener("change",e=>{select([...e.target.files]);e.target.value="";});
+for(const event of ["dragenter","dragover"]){$("dropzone").addEventListener(event,e=>{e.preventDefault();if(!running)$("dropzone").classList.add("drag");});}
+$("dropzone").addEventListener("dragleave",()=>{$("dropzone").classList.remove("drag");});
+$("dropzone").addEventListener("drop",e=>{e.preventDefault();$("dropzone").classList.remove("drag");select([...e.dataTransfer.files]);});
+$("format").addEventListener("change",update);
+$("quality").addEventListener("input",()=>$("quality-value").textContent=$("quality").value);
+document.querySelectorAll(".preset").forEach(button=>button.addEventListener("click",()=>{$("size").value=button.dataset.size;$("unit").value="1000";}));
+$("clear").addEventListener("click",()=>select([]));
+$("start").addEventListener("click",start);
+$("cancel").addEventListener("click",()=>{$("progress-label").textContent="Cancelled";stop("Cancelled. Completed results are still available.");});
+window.addEventListener("pagehide",()=>{worker?.terminate();urls.forEach(url=>URL.revokeObjectURL(url));});
+update();

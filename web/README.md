@@ -1,0 +1,27 @@
+# Stealth Web (Phase 2 preview)
+
+An offline-capable processing model (not an installed offline PWA): the host serves static HTML, CSS, JS and WASM. The browser performs all image processing in a dedicated worker. There is no image upload endpoint, analytics, tracking, account, backend, or external runtime asset. Initial page loading still requires the host.
+
+## Build and run
+
+    rustup target add wasm32-unknown-unknown
+    cargo install wasm-bindgen-cli --version 0.2.100 --locked
+    bash web/scripts/build.sh
+    python -m http.server 8000 --directory web/dist
+
+Open http://localhost:8000. Serve over HTTP(S), not file://. The wasm-bindgen CLI and crate versions must match. The independent browser workspace avoids changing the native CLI lockfile; its own lockfile should be generated and committed after the first successful build. No generated binaries are committed. CI builds the preview artifact.
+
+## Features
+- JPEG, PNG, WebP static images; batch file selection and drag/drop.
+- Exact target-size ceiling from the Rust core, with explicit unreachable errors.
+- JPEG quality floor, opt-in downscaling and alpha flattening.
+- Sequential background-worker processing, per-file progress, cancellation, timeout and individual error reports.
+- Output previews, actual byte sizes, dimensions and downloads.
+- Input caps: 32 MiB per file, 20 files, 128 MiB aggregate input and aggregate output budget. Device memory is not hard-capped. Worker termination releases its WASM heap, subject to browser GC.
+- Content Security Policy blocks third-party scripts and cross-origin network calls from the document. Same-origin static asset fetches are required. The implementation contains no upload requests; deployment host and response headers remain part of the trust boundary.
+
+## Acceptance and remaining work
+
+The branch is a prototype until WebAssembly compilation and Chromium, Firefox and WebKit browser smoke tests pass. Tests exercise real compression, download size, mixed valid/corrupt input, alpha policy, output formats, unreachable target and no external network requests. Manual testing is still required for Android and iOS browsers, cancellation, resource pressure, screen readers and large images. WASM may use more memory than native, and browser support for WebAssembly CSP varies. Existing engine limitations still apply.
+
+No hosting, public repository, licensing change, analytics, monetization, PWA cache, lossy WebP, PNG palette quantization, or mobile native wrapper is included. Next steps: verify and commit the browser lockfile; test actual device performance; then consider those extensions separately. Keep v0.1.0 native release untouched.
