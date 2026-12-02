@@ -1,5 +1,6 @@
 name: Release binaries
 on:
+  pull_request:
   push:
     tags: ["v*"]
   workflow_dispatch:
@@ -21,38 +22,76 @@ jobs:
             target: x86_64-pc-windows-msvc
             binary: stealth.exe
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: ${{ matrix.target }}
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: release-${{ matrix.target }}
       - run: cargo build --release --locked -p stealth-cli --target ${{ matrix.target }}
+      - name: Smoke test release executable
+        shell: bash
+        run: |
+          "target/${{ matrix.target }}/release/${{ matrix.binary }}" --version
+          "target/${{ matrix.target }}/release/${{ matrix.binary }}" --help
       - uses: actions/upload-artifact@v4
         with:
           name: stealth-${{ matrix.target }}
           path: target/${{ matrix.target }}/release/${{ matrix.binary }}
-  publish:
-    if: startsWith(github.ref, 'refs/tags/v')
+          if-no-files-found: error
+          retention-days: 7
+  package:
     needs: build
     runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: stealth-*
+          path: artifacts
+      - name: Package and checksum
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir dist
+          for target in x86_64-unknown-linux-gnu aarch64-apple-darwin x86_64-pc-windows-msvc; do
+            dir="artifacts/stealth-$target"
+            binary=stealth
+            if [[ "$target" == *windows* ]]; then binary=stealth.exe; fi
+            test -s "$dir/$binary"
+            if [[ "$binary" == stealth ]]; then chmod +x "$dir/$binary"; fi
+            (cd "$dir" && zip -q "../../dist/stealth-$target.zip" "$binary")
+            unzip -t "dist/stealth-$target.zip"
+          done
+          (cd dist && sha256sum *.zip > SHA256SUMS && sha256sum -c SHA256SUMS)
+          mkdir smoke
+          unzip -q dist/stealth-x86_64-unknown-linux-gnu.zip -d smoke
+          test -x smoke/stealth
+          smoke/stealth --version
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-dry-run
+          path: dist/
+          if-no-files-found: error
+          retention-days: 14
+  publish:
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    needs: package
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
     permissions:
       contents: write
     steps:
       - uses: actions/download-artifact@v4
         with:
-          path: artifacts
-      - name: Package and checksum
-        run: |
-          mkdir dist
-          for dir in artifacts/*; do
-            name="$(basename "$dir")"
-            # upload-artifact drops the executable bit; restore it before zipping.
-            chmod +x "$dir"/stealth 2>/dev/null || true
-            (cd "$dir" && zip -r "../../dist/$name.zip" .)
-          done
-          (cd dist && sha256sum *.zip > SHA256SUMS)
+          name: release-dry-run
+          path: dist
+      - run: cd dist && sha256sum -c SHA256SUMS
       - name: Draft GitHub release
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-        run: gh release create "${GITHUB_REF_NAME}" dist/* --draft --generate-notes
+        run: gh release create "${GITHUB_REF_NAME}" dist/* --verify-tag --draft --generate-notes

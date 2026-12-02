@@ -1,0 +1,51 @@
+name: Photo and memory benchmarks
+on:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  benchmark:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      BASELINE_SHA: f0a1a4922c975ed241a4c154a1d26445a205ecb8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: benchmarks
+      - name: Install comparison tools
+        run: |
+          python -m pip install Pillow==11.3.0 scikit-image==0.25.2
+          cargo install oxipng --version 9.1.0 --locked
+      - name: Build baseline and candidate
+        shell: bash
+        run: |
+          set -euo pipefail
+          git worktree add --detach "$RUNNER_TEMP/stealth-baseline" "$BASELINE_SHA"
+          cargo build --release --locked -p stealth-cli
+          cargo build --manifest-path "$RUNNER_TEMP/stealth-baseline/Cargo.toml" --target-dir "$RUNNER_TEMP/stealth-baseline-target" --release --locked -p stealth-cli
+      - name: Run photo corpus benchmarks
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p validation
+          rustc --version > validation/environment.txt
+          lscpu >> validation/environment.txt
+          python -m pip freeze >> validation/environment.txt
+          git rev-parse HEAD >> validation/environment.txt
+          python scripts/benchmark.py --stealth target/release/stealth --before "$RUNNER_TEMP/stealth-baseline-target/release/stealth" --output validation
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: benchmark-evidence
+          path: validation/
+          if-no-files-found: warn
+          retention-days: 14

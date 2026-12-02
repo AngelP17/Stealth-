@@ -1,0 +1,42 @@
+name: Coverage-guided fuzzing
+on:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  fuzz:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@nightly
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: fuzz
+          key: fuzz-nightly
+      - run: cargo install cargo-fuzz --locked
+      - run: python -m pip install Pillow==11.3.0
+      - run: python scripts/seed_fuzz.py
+      - name: Fuzz with ASan and coverage instrumentation
+        shell: bash
+        run: |
+          set -o pipefail
+          mkdir -p validation
+          rustc --version | tee validation/fuzz-toolchain.txt
+          cargo fuzz --version | tee -a validation/fuzz-toolchain.txt
+          cargo fuzz run compress -- -max_total_time=90 -max_len=65536 -timeout=15 -rss_limit_mb=4096 -seed=12345 2>&1 | tee validation/fuzz.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: fuzz-evidence
+          path: |
+            validation/
+            fuzz/artifacts/
+            fuzz/corpus/compress/
+            fuzz/Cargo.lock
+          if-no-files-found: warn
+          retention-days: 14
