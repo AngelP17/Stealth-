@@ -5,7 +5,7 @@ An offline-capable processing model (not an installed offline PWA): the host ser
 ## Build and run
 
     rustup target add wasm32-unknown-unknown
-    cargo install wasm-bindgen-cli --version 0.2.100 --locked
+    cargo install wasm-bindgen-cli --version 0.2.127 --locked
     bash web/scripts/build.sh
     python -m http.server 8000 --directory web/dist
 
@@ -22,6 +22,6 @@ Open http://localhost:8000. Serve over HTTP(S), not file://. The wasm-bindgen CL
 
 ## Acceptance and remaining work
 
-The branch is a prototype until WebAssembly compilation and Chromium, Firefox and WebKit browser smoke tests pass. Tests exercise real compression, download size, mixed valid/corrupt input, alpha policy, output formats, unreachable target and no external network requests. Manual testing is still required for Android and iOS browsers, cancellation, resource pressure, screen readers and large images. WASM may use more memory than native, and browser support for WebAssembly CSP varies. Existing engine limitations still apply.
+The branch is a prototype until WebAssembly compilation and Chromium, Firefox and WebKit browser smoke tests pass. Tests exercise real compression, download size, mixed valid/corrupt input, alpha policy, output formats, unreachable target, early cancellation and no external network requests. Manual testing is still required for Android and iOS browsers, cancellation during an active encode, resource pressure, screen readers and large images. WASM may use more memory than native, and browser support for WebAssembly CSP varies. Existing engine limitations still apply.
 
 No hosting, public repository, licensing change, analytics, monetization, PWA cache, lossy WebP, PNG palette quantization, or mobile native wrapper is included. Next steps: verify and commit the browser lockfile; test actual device performance; then consider those extensions separately. Keep v0.1.0 native release untouched.

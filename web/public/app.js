@@ -3,7 +3,7 @@ const MAX_FILE = 32 * 1024 * 1024;
 const MAX_TOTAL = 128 * 1024 * 1024;
 const MAX_FILES = 20;
 const EXT = {jpeg:"jpg", png:"png", webp:"webp"};
-let files = [], urls = [], worker = null, generation = 0, running = false;
+let files = [], urls = [], worker = null, generation = 0, running = false, pendingCancel = null;
 const bytes = n => n >= 1024 * 1024 ? (n / (1024 * 1024)).toFixed(2) + " MiB" : n >= 1024 ? (n / 1024).toFixed(1) + " KiB" : n + " B";
 
 function node(tag, text, className) {
@@ -79,6 +79,7 @@ function render(file, reply, index, format) {
 }
 function stop(message) {
   generation++;
+  pendingCancel?.();
   worker?.terminate(); worker=null;
   running=false;
   $("status").textContent=message;
@@ -86,8 +87,9 @@ function stop(message) {
 }
 async function start() {
   if (running || !files.length) return;
-  const target = Number($("size").value)*Number($("unit").value);
-  if (!Number.isInteger(target)||target<1000||target>16*1024*1024||target*files.length>MAX_TOTAL) {
+  const size = Number($("size").value);
+  const target = size*Number($("unit").value);
+  if (!Number.isInteger(size)||size<1||size>16000||target<1000||target>16*1024*1024||target*files.length>MAX_TOTAL) {
     $("status").textContent="Enter a valid size; the combined output budget must not exceed 128 MiB.";
     return;
   }
@@ -107,7 +109,8 @@ async function start() {
       const reply=await new Promise((resolve,reject)=>{
         const current=worker;
         let timer;
-        const finish=(fn,value)=>{clearTimeout(timer);current.onmessage=null;current.onerror=null;current.onmessageerror=null;fn(value);};
+        const finish=(fn,value)=>{clearTimeout(timer);pendingCancel=null;current.onmessage=null;current.onerror=null;current.onmessageerror=null;fn(value);};
+        pendingCancel=()=>finish(reject,new Error("Cancelled"));
         current.onmessage=event=>{if(event.data.id===i)finish(resolve,event.data);};
         current.onerror=()=>finish(reject,new Error("Compression worker failed. Reload or try a smaller image."));
         current.onmessageerror=()=>finish(reject,new Error("Invalid worker response"));
@@ -134,5 +137,5 @@ document.querySelectorAll(".preset").forEach(button=>button.addEventListener("cl
 $("clear").addEventListener("click",()=>select([]));
 $("start").addEventListener("click",start);
 $("cancel").addEventListener("click",()=>{$("progress-label").textContent="Cancelled";stop("Cancelled. Completed results are still available.");});
-window.addEventListener("pagehide",()=>{worker?.terminate();urls.forEach(url=>URL.revokeObjectURL(url));});
+window.addEventListener("pagehide",event=>{if(running)stop("Cancelled when leaving the page.");if(!event.persisted)urls.forEach(url=>URL.revokeObjectURL(url));});
 update();

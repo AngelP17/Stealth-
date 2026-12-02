@@ -23,7 +23,7 @@ jobs:
         with:
           python-version: "3.12"
       - name: Install matching WASM binding generator
-        run: cargo install wasm-bindgen-cli --version 0.2.100 --locked
+        run: cargo install wasm-bindgen-cli --version 0.2.127 --locked
       - name: Validate adapter format and build static application
         run: |
           cargo fmt --manifest-path web/wasm/Cargo.toml --check
@@ -32,7 +32,7 @@ jobs:
           node --check web/public/worker.js
       - name: Install browser test tools
         run: |
-          python -m pip install playwright==1.51.0
+          python -m pip install playwright==1.65.3
           python -m playwright install --with-deps chromium firefox webkit
       - name: Exercise real WASM in three browsers
         run: python web/tests/browser.py

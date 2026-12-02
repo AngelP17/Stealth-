@@ -3,7 +3,6 @@ import functools
 import http.server
 import pathlib
 import struct
-import tempfile
 import threading
 import zlib
 from playwright.sync_api import sync_playwright, expect
@@ -38,6 +37,10 @@ def run(page):
     expect(page.locator("#start")).to_be_disabled()
     choose(page, ("valid.png", png()), ("broken.png", b"invalid image"))
     page.locator("#size").fill("10")
+    # Cancel synchronously before the first asynchronous file read finishes.
+    page.evaluate("document.getElementById('start').click();document.getElementById('cancel').click()")
+    expect(page.locator("#status")).to_contain_text("Cancelled")
+    expect(page.locator("#results article")).to_have_count(0)
     page.locator("#start").click()
     expect(page.locator("#status")).to_have_text("1 of 2 compressed successfully.", timeout=90000)
     expect(page.locator("[data-state=ok]")).to_have_count(1)
