@@ -1,0 +1,18 @@
+[package]
+name = "stealth-core"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[dependencies]
+image.workspace = true
+jpeg-encoder.workspace = true
+serde.workspace = true
+thiserror.workspace = true
+
+[dev-dependencies]
+proptest = "1"
+
+[[bench]]
+name = "compression"
+harness = false

@@ -1,0 +1,15 @@
+[workspace]
+members = ["crates/stealth-core", "crates/stealth-cli"]
+exclude = ["fuzz"]
+resolver = "2"
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[workspace.dependencies]
+image = { version = "=0.25.10", default-features = false, features = ["jpeg", "png", "webp"] }
+jpeg-encoder = "=0.7.1"
+serde = { version = "1", features = ["derive"] }
+thiserror = "2"

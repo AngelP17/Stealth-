@@ -1,0 +1,56 @@
+name: Release binaries
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            target: x86_64-unknown-linux-gnu
+            binary: stealth
+          - os: macos-latest
+            target: aarch64-apple-darwin
+            binary: stealth
+          - os: windows-latest
+            target: x86_64-pc-windows-msvc
+            binary: stealth.exe
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+      - run: cargo build --release -p stealth-cli --target ${{ matrix.target }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: stealth-${{ matrix.target }}
+          path: target/${{ matrix.target }}/release/${{ matrix.binary }}
+  publish:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+      - name: Package and checksum
+        run: |
+          mkdir dist
+          for dir in artifacts/*; do
+            name="$(basename "$dir")"
+            (cd "$dir" && zip -r "../../dist/$name.zip" .)
+          done
+          (cd dist && sha256sum *.zip > SHA256SUMS)
+      - name: Draft GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: gh release create "${GITHUB_REF_NAME}" dist/* --draft --generate-notes

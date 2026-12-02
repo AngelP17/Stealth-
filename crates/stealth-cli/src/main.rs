@@ -1,0 +1,192 @@
+#![forbid(unsafe_code)]
+
+use clap::{Parser, ValueEnum};
+use rayon::prelude::*;
+use serde_json::{json, Value};
+use std::{
+    collections::HashSet,
+    fs::{self, File},
+    io::{Read, Write},
+    path::{Path, PathBuf},
+    process::ExitCode,
+};
+use stealth_core::{compress, Format, Options, MAX_INPUT_BYTES};
+
+#[derive(Clone, Copy, ValueEnum)]
+enum OutputFormat {
+    Jpeg,
+    Png,
+    Webp,
+}
+
+impl From<OutputFormat> for Format {
+    fn from(value: OutputFormat) -> Self {
+        match value {
+            OutputFormat::Jpeg => Self::Jpeg,
+            OutputFormat::Png => Self::Png,
+            OutputFormat::Webp => Self::Webp,
+        }
+    }
+}
+
+#[derive(Parser)]
+#[command(version, about = "Compress static images to a strict byte budget")]
+struct Args {
+    /// Input files or non-recursive directories.
+    #[arg(required = true, num_args = 1..)]
+    inputs: Vec<PathBuf>,
+    /// Integer bytes, KB/MB (decimal) or KiB/MiB (binary).
+    #[arg(long, value_parser = parse_size)]
+    target_size: usize,
+    #[arg(long, value_enum, default_value = "jpeg")]
+    format: OutputFormat,
+    #[arg(long, default_value = "40", value_parser = clap::value_parser!(u8).range(1..=100))]
+    min_quality: u8,
+    #[arg(long, default_value = "95", value_parser = clap::value_parser!(u8).range(1..=100))]
+    max_quality: u8,
+    #[arg(long)]
+    allow_resize: bool,
+    #[arg(long, default_value_t = 128)]
+    min_short_edge: u32,
+    /// Explicitly flatten transparent pixels on white for JPEG.
+    #[arg(long)]
+    flatten_alpha: bool,
+    #[arg(long, default_value = "compressed")]
+    out_dir: PathBuf,
+    #[arg(long, default_value = "1", value_parser = clap::value_parser!(u8).range(1..=4))]
+    jobs: u8,
+    /// Emit one JSON object per input on stdout.
+    #[arg(long)]
+    json: bool,
+}
+
+fn parse_size(raw: &str) -> Result<usize, String> {
+    let text = raw.trim().to_ascii_uppercase();
+    let split = text.find(|c: char| !c.is_ascii_digit()).unwrap_or(text.len());
+    let n = text[..split].parse::<usize>().map_err(|_| "expected integer size".to_string())?;
+    let factor = match text[split..].trim() {
+        "" | "B" => 1,
+        "KB" => 1_000,
+        "MB" => 1_000_000,
+        "KIB" => 1024,
+        "MIB" => 1024 * 1024,
+        _ => return Err("supported units: B, KB, MB, KiB, MiB".into()),
+    };
+    n.checked_mul(factor).filter(|n| *n > 0).ok_or_else(|| "size is zero or too large".into())
+}
+
+fn supported_extension(path: &Path) -> bool {
+    path.extension().and_then(|s| s.to_str()).is_some_and(|s| {
+        matches!(s.to_ascii_lowercase().as_str(), "jpg" | "jpeg" | "png" | "webp")
+    })
+}
+
+fn collect_inputs(inputs: &[PathBuf]) -> Result<Vec<PathBuf>, String> {
+    let mut files = Vec::new();
+    for input in inputs {
+        let metadata = fs::symlink_metadata(input).map_err(|e| format!("{}: {e}", input.display()))?;
+        if metadata.is_dir() {
+            for entry in fs::read_dir(input).map_err(|e| e.to_string())? {
+                let entry = entry.map_err(|e| e.to_string())?;
+                if entry.file_type().map_err(|e| e.to_string())?.is_file() && supported_extension(&entry.path()) {
+                    files.push(entry.path());
+                }
+            }
+        } else if metadata.is_file() {
+            files.push(input.clone());
+        } else {
+            return Err(format!("not a regular file or directory: {}", input.display()));
+        }
+    }
+    files.sort();
+    if files.is_empty() {
+        return Err("no input images found".into());
+    }
+    Ok(files)
+}
+
+fn run_one(input: &Path, output: &Path, options: Options) -> Result<Value, String> {
+    let file = File::open(input).map_err(|e| e.to_string())?;
+    let mut bytes = Vec::new();
+    file.take((MAX_INPUT_BYTES + 1) as u64).read_to_end(&mut bytes).map_err(|e| e.to_string())?;
+    let result = compress(&bytes, options).map_err(|e| e.to_string())?;
+    let parent = output.parent().ok_or("output has no parent")?;
+    let mut temp = tempfile::NamedTempFile::new_in(parent).map_err(|e| e.to_string())?;
+    temp.write_all(&result.bytes).map_err(|e| e.to_string())?;
+    temp.as_file().sync_all().map_err(|e| e.to_string())?;
+    temp.persist_noclobber(output).map_err(|e| e.to_string())?;
+    Ok(json!({"status": "ok", "input": input, "output": output, "report": result.report}))
+}
+
+fn run(args: Args) -> Result<bool, String> {
+    if args.min_quality > args.max_quality {
+        return Err("min-quality must not exceed max-quality".into());
+    }
+    let mut options = Options::new(args.target_size, args.format.into());
+    options.min_quality = args.min_quality;
+    options.max_quality = args.max_quality;
+    options.allow_resize = args.allow_resize;
+    options.min_short_edge = args.min_short_edge;
+    options.flatten_alpha = args.flatten_alpha;
+    let inputs = collect_inputs(&args.inputs)?;
+    let mut used = HashSet::new();
+    let mut tasks = Vec::new();
+    for input in inputs {
+        let stem = input.file_stem().and_then(|s| s.to_str()).ok_or("input stem must be UTF-8")?;
+        let name = format!("{stem}.stealth.{}", options.format.extension());
+        if !used.insert(name.to_lowercase()) {
+            return Err(format!("output name collision: {name}"));
+        }
+        let output = args.out_dir.join(name);
+        tasks.push((input, output));
+    }
+    fs::create_dir_all(&args.out_dir).map_err(|e| e.to_string())?;
+    let pool = rayon::ThreadPoolBuilder::new().num_threads(usize::from(args.jobs)).build().map_err(|e| e.to_string())?;
+    let results: Vec<_> = pool.install(|| {
+        tasks.par_iter().map(|(input, output)| {
+            match run_one(input, output, options) {
+                Ok(value) => (true, value),
+                Err(error) => (false, json!({"status": "error", "input": input, "output": output, "error": error})),
+            }
+        }).collect()
+    });
+    let mut success = true;
+    for (ok, value) in results {
+        success &= ok;
+        if args.json {
+            println!("{value}");
+        } else if ok {
+            println!("{} -> {} ({} bytes, {} attempts)",
+                value["input"], value["output"], value["report"]["output_bytes"], value["report"]["attempts"]);
+        } else {
+            eprintln!("{}: {}", value["input"], value["error"]);
+        }
+    }
+    Ok(success)
+}
+
+fn main() -> ExitCode {
+    match run(Args::parse()) {
+        Ok(true) => ExitCode::SUCCESS,
+        Ok(false) => ExitCode::from(1),
+        Err(error) => {
+            eprintln!("stealth: {error}");
+            ExitCode::from(2)
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::parse_size;
+
+    #[test]
+    fn sizes_have_explicit_units() {
+        assert_eq!(parse_size("200KB"), Ok(200_000));
+        assert_eq!(parse_size("200KiB"), Ok(204_800));
+        assert_eq!(parse_size("1"), Ok(1));
+        assert!(parse_size("0").is_err());
+        assert!(parse_size("1.5MB").is_err());
+        assert!(parse_size("999999999999999999999999999999MB").is_err());
+    }
+}
