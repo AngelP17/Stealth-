@@ -97,7 +97,23 @@ def run(page, name, layout):
         page.locator("#format").select_option(fmt)
         page.locator("#start").click()
         expect(page.locator("#status")).to_have_text("1 of 1 compressed successfully.", timeout=90000)
-        output = capture_download(page)
+        if fmt == "webp" and name == "firefox":
+            # Firefox may route WebP to its internal viewer instead of firing
+            # a download event. Prove the user-visible ZIP fallback on the
+            # unmodified browser profile, without treating it as direct save.
+            expect(page.get_by_text("If your browser opens WebP", exact=False)).to_be_visible()
+            page.get_by_role("button", name="Prepare ZIP").click()
+            expect(page.get_by_role("link", name="Download ZIP")).to_be_visible()
+            with zipfile.ZipFile(io.BytesIO(capture_download(page, "Download ZIP"))) as zipped:
+                assert zipped.testzip() is None
+                filename = next(n for n in zipped.namelist() if n.endswith(".webp"))
+                assert filename == page.get_by_role("link", name="Download", exact=True).get_attribute("download")
+                output = zipped.read(filename)
+                report = json.loads(zipped.read("stealth-report.json"))
+                assert report["files"][0]["status"] == "ok"
+            print("Firefox WebP: ZIP fallback verified; direct save not asserted.", flush=True)
+        else:
+            output = capture_download(page)
         assert len(output) <= 10000
         if fmt == "png":
             assert output.startswith(b"\x89PNG")
@@ -119,7 +135,8 @@ def run(page, name, layout):
     assert not errors, errors
     assert all(method == "GET" and (url.startswith(URL) or url.startswith("blob:")) for method, url in requests), requests
     assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth"), "Horizontal overflow"
-    return {"requests": len(requests), "external_requests": 0, "page_errors": len(errors)}
+    return {"requests": len(requests), "external_requests": 0, "page_errors": len(errors),
+            "webp_download_path": "zip_fallback" if name == "firefox" else "direct"}
 
 
 def noisy_png():
