@@ -11,6 +11,10 @@ permissions:
 jobs:
   browser:
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, firefox, webkit]
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
@@ -39,17 +43,20 @@ jobs:
       - name: Install browser test tools
         run: |
           python -m pip install playwright==1.65.3
-          python -m playwright install --with-deps chromium firefox webkit
-      - name: Exercise real WASM in three browsers
+          python -m playwright install --with-deps ${{ matrix.browser }}
+      - name: Exercise real WASM on mobile and desktop
+        env:
+          BROWSER: ${{ matrix.browser }}
         run: python web/tests/browser.py
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: browser-evidence
+          name: browser-evidence-${{ matrix.browser }}
           path: web/test-results/
           if-no-files-found: warn
           retention-days: 30
       - uses: actions/upload-artifact@v4
+        if: matrix.browser == 'chromium'
         with:
           name: stealth-web-preview
           path: web/dist/

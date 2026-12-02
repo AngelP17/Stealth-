@@ -45,10 +45,12 @@ def capture_download(page, name="Download"):
     link.scroll_into_view_if_needed()
     box = link.bounding_box()
     assert box is not None
+    print(f"Download: {link.get_attribute('download')}", flush=True)
     with page.expect_download(timeout=30000) as event:
         page.mouse.click(box["x"] + box["width"] / 2, box["y"] + box["height"] / 2)
     download = event.value
     assert download.failure() is None
+    assert download.suggested_filename == link.get_attribute('download')
     return pathlib.Path(download.path()).read_bytes()
 
 
@@ -138,7 +140,7 @@ if __name__ == "__main__":
         with sync_playwright() as playwright:
             results = []
             failures = []
-            for name in ("chromium", "firefox", "webkit"):
+            for name in ([os.environ["BROWSER"]] if os.environ.get("BROWSER") else ("chromium", "firefox", "webkit")):
                 browser = getattr(playwright, name).launch()
                 try:
                     for layout, viewport in (
