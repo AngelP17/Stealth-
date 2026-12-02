@@ -31,7 +31,7 @@ JPEG is compared at equal byte budgets and no resize, not equal encoder-quality 
     cargo fmt --all --check
     cargo build --release --locked -p stealth-cli
     python -m pip install Pillow==11.3.0 scikit-image==0.25.2
-    cargo install oxipng --version 9.1.0 --locked
+    cargo install oxipng --version 9.1.5 --locked
     python scripts/benchmark.py --stealth target/release/stealth --output validation
     rustup toolchain install nightly
     cargo install cargo-fuzz --locked
@@ -39,3 +39,7 @@ JPEG is compared at equal byte budgets and no resize, not equal encoder-quality 
     cargo +nightly fuzz run compress -- -max_total_time=90 -max_len=65536 -timeout=15 -rss_limit_mb=4096 -seed=12345
 
 No public release, frontend or new codec was added. The private repository and existing main branch remain intact pending review.
+
+## CI correction
+
+The first benchmark run failed during tool installation because OxiPNG 9.1.0 was not available in crates.io. Pin 9.1.5 instead (published crate: https://docs.rs/crate/oxipng/9.1.5). No benchmark measurements were produced by the failed run. Retain the comparison and all validation assertions.

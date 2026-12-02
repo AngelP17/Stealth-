@@ -24,7 +24,7 @@ jobs:
       - name: Install comparison tools
         run: |
           python -m pip install Pillow==11.3.0 scikit-image==0.25.2
-          cargo install oxipng --version 9.1.0 --locked
+          cargo install oxipng --version 9.1.5 --locked
       - name: Build baseline and candidate
         shell: bash
         run: |
