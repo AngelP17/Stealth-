@@ -10,6 +10,7 @@ cargo-fuzz = true
 [dependencies]
 libfuzzer-sys = "0.4"
 stealth-core = { path = "../crates/stealth-core" }
+image = { version = "=0.25.10", default-features = false, features = ["jpeg", "png", "webp"] }
 
 [[bin]]
 name = "compress"

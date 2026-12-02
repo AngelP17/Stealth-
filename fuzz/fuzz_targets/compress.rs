@@ -1,20 +1,39 @@
 #![no_main]
 use libfuzzer_sys::fuzz_target;
-use stealth_core::{compress, Format, Options};
+use stealth_core::{compress, Error, Format, Options};
 
 fuzz_target!(|data: &[u8]| {
-    if data.len() > 64 * 1024 {
+    if data.len() < 5 || data.len() > 64 * 1024 {
         return;
     }
-    let Some((&selector, input)) = data.split_first() else { return };
-    let format = match selector % 3 {
+    let format = match data[0] % 3 {
         0 => Format::Jpeg,
         1 => Format::Png,
         _ => Format::Webp,
     };
-    let options = Options::new(4096, format);
-    if let Ok(output) = compress(input, options) {
-        assert!(output.bytes.len() <= options.target_bytes);
-        assert_eq!(output.report.output_bytes, output.bytes.len());
+    let target = usize::from(u16::from_le_bytes([data[1], data[2]])) + 1;
+    let mut options = Options::new(target, format);
+    options.min_quality = 1 + data[3] % 95;
+    options.allow_resize = data[4] & 1 != 0;
+    options.flatten_alpha = data[4] & 2 != 0;
+    options.min_short_edge = 16;
+    match compress(&data[5..], options) {
+        Ok(output) => {
+            assert!(output.bytes.len() <= target);
+            assert_eq!(output.report.output_bytes, output.bytes.len());
+            assert_eq!(output.report.target_bytes, target);
+            assert!(output.report.attempts <= 144);
+            assert!(output.report.width > 0 && output.report.height > 0);
+            if !options.allow_resize {
+                assert!(!output.report.resized);
+            }
+            let decoded = image::load_from_memory(&output.bytes).expect("successful output must decode");
+            assert_eq!((decoded.width(), decoded.height()), (output.report.width, output.report.height));
+        }
+        Err(Error::TargetUnreachable { target_bytes, closest_bytes }) => {
+            assert_eq!(target_bytes, target);
+            assert!(closest_bytes > target);
+        }
+        Err(_) => {}
     }
 });

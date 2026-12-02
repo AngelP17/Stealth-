@@ -8,6 +8,7 @@ use image::codecs::{
 };
 use image::{DynamicImage, GenericImageView, ImageDecoder, ImageEncoder, ImageFormat, Limits};
 use serde::Serialize;
+use std::borrow::Cow;
 use std::collections::BTreeSet;
 use std::io::Cursor;
 use thiserror::Error;
@@ -200,7 +201,10 @@ impl Codec for Format {
         let (width, height) = image.dimensions();
         match self {
             Self::Jpeg => {
-                let rgb = image.to_rgb8();
+                let rgb = match image.as_rgb8() {
+                    Some(rgb) => Cow::Borrowed(rgb),
+                    None => Cow::Owned(image.to_rgb8()),
+                };
                 let mut encoder = jpeg_encoder::Encoder::new(&mut out, quality);
                 encoder.set_sampling_factor(match chroma {
                     Chroma::Full => jpeg_encoder::SamplingFactor::F_1_1,
@@ -221,7 +225,10 @@ impl Codec for Format {
                     .write_image(image.as_bytes(), width, height, color.into())?;
             }
             Self::Webp => {
-                let rgba = image.to_rgba8();
+                let rgba = match image.as_rgba8() {
+                    Some(rgba) => Cow::Borrowed(rgba),
+                    None => Cow::Owned(image.to_rgba8()),
+                };
                 WebPEncoder::new_lossless(&mut out).write_image(
                     rgba.as_raw(),
                     width,
@@ -351,7 +358,10 @@ fn has_transparency(image: &DynamicImage) -> bool {
 }
 
 fn flatten_white(image: &DynamicImage) -> DynamicImage {
-    let rgba = image.to_rgba8();
+    let rgba = match image.as_rgba8() {
+        Some(rgba) => Cow::Borrowed(rgba),
+        None => Cow::Owned(image.to_rgba8()),
+    };
     let rgb = image::RgbImage::from_fn(rgba.width(), rgba.height(), |x, y| {
         let p = rgba.get_pixel(x, y);
         let a = u32::from(p[3]);
@@ -388,11 +398,12 @@ pub fn compress(input: &[u8], options: Options) -> Result<Encoded, Error> {
     } else {
         decoded
     };
-    // This prototype deliberately supports only 8-bit WebP output.
-    let original = if options.format == Format::Webp {
-        DynamicImage::ImageRgba8(original.to_rgba8())
-    } else {
-        original
+    // Normalize once instead of allocating a full converted buffer at every probe.
+    // JPEG and WebP are deliberately 8-bit; PNG keeps its native pixel layout.
+    let original = match options.format {
+        Format::Jpeg => DynamicImage::ImageRgb8(original.into_rgb8()),
+        Format::Webp => DynamicImage::ImageRgba8(original.into_rgba8()),
+        Format::Png => original,
     };
     let mut dimensions = (original_width, original_height);
     let mut stats = Stats::new();
