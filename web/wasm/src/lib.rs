@@ -45,7 +45,8 @@ pub fn compress_image(
     options.min_quality = min_quality;
     options.allow_resize = allow_resize;
     options.flatten_alpha = flatten_alpha;
-    let encoded = compress(input, options).map_err(|error| JsValue::from_str(&error.to_string()))?;
+    let encoded =
+        compress(input, options).map_err(|error| JsValue::from_str(&error.to_string()))?;
     let report_json = serde_json::to_string(&encoded.report)
         .map_err(|error| JsValue::from_str(&error.to_string()))?;
     Ok(BrowserResult {
