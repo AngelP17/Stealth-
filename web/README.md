@@ -22,6 +22,10 @@ Open http://localhost:8000. Serve over HTTP(S), not file://. The wasm-bindgen CL
 
 ## Acceptance and remaining work
 
-The branch is a prototype until WebAssembly compilation and Chromium, Firefox and WebKit browser smoke tests pass. Tests exercise real compression, download size, mixed valid/corrupt input, alpha policy, output formats, unreachable target, early cancellation and no external network requests. Manual testing is still required for Android and iOS browsers, cancellation during an active encode, resource pressure, screen readers and large images. WASM may use more memory than native, and browser support for WebAssembly CSP varies. Existing engine limitations still apply.
+WASM compilation and Chromium smoke tests passed in run [46975326129](https://github.com/AngelP17/Stealth-/actions/runs/46975326129). Firefox timed out after clicking a WebP download while waiting for a navigation; WebKit was not reached. The follow-up tests await actual downloads via pointer interaction and exercise both desktop and mobile viewports. Cross-browser validation is not complete until the new run passes. Tests exercise real compression, download size, mixed valid/corrupt input, alpha policy, output formats, unreachable target, early cancellation and no external network requests. Manual testing is still required for Android and iOS browsers, cancellation during an active encode, resource pressure, screen readers and large images. WASM may use more memory than native, and browser support for WebAssembly CSP varies. Existing engine limitations still apply.
 
 No hosting, public repository, licensing change, analytics, monetization, PWA cache, lossy WebP, PNG palette quantization, or mobile native wrapper is included. Next steps: verify and commit the browser lockfile; test actual device performance; then consider those extensions separately. Keep v0.1.0 native release untouched.
+
+### Evidence
+
+The `browser-evidence` artifact contains actual full-page captures of the running application, a commit-linked JSON result report and diagnostic traces for failed cases. Fixtures are synthetic; screenshots are not mockups. See [Actions](https://github.com/AngelP17/Stealth-/actions/workflows/web.yml). A mobile viewport is not a physical-device test.

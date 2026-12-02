@@ -1,5 +1,8 @@
 """Real WASM/browser smoke tests. Run after building the static dist directory."""
 import functools
+import json
+import os
+import time
 import http.server
 import pathlib
 import struct
@@ -9,6 +12,8 @@ from playwright.sync_api import sync_playwright, expect
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 DIST = ROOT / "dist"
+EVIDENCE = ROOT / "test-results"
+EVIDENCE.mkdir(exist_ok=True)
 
 
 def chunk(name, value):
@@ -29,7 +34,23 @@ def choose(page, *files):
     ])
 
 
-def run(page):
+def capture_download(page):
+    # A download isn't a document navigation. Firefox can finish the pointer
+    # action yet leave Playwright waiting for a navigation that never commits.
+    # Use the real pointer and await the download event, not a DOM bypass.
+    link = page.get_by_role("link", name="Download")
+    expect(link).to_be_visible()
+    link.scroll_into_view_if_needed()
+    box = link.bounding_box()
+    assert box is not None
+    with page.expect_download(timeout=30000) as event:
+        page.mouse.click(box["x"] + box["width"] / 2, box["y"] + box["height"] / 2)
+    download = event.value
+    assert download.failure() is None
+    return pathlib.Path(download.path()).read_bytes()
+
+
+def run(page, name, layout):
     requests, errors = [], []
     page.on("request", lambda request: requests.append((request.method, request.url)))
     page.on("pageerror", lambda error: errors.append(str(error)))
@@ -45,12 +66,10 @@ def run(page):
     expect(page.locator("#status")).to_have_text("1 of 2 compressed successfully.", timeout=90000)
     expect(page.locator("[data-state=ok]")).to_have_count(1)
     expect(page.locator("[data-state=error]")).to_have_count(1)
-    with page.expect_download() as event:
-        page.get_by_role("link", name="Download").click()
-    download = event.value
-    path = pathlib.Path(download.path())
-    assert path.stat().st_size <= 10000
-    assert path.read_bytes().startswith(b"\xff\xd8")
+    output = capture_download(page)
+    assert len(output) <= 10000
+    assert output.startswith(b"\xff\xd8")
+    page.screenshot(path=str(EVIDENCE / f"{name}-{layout}-mixed-results.png"), full_page=True)
     # Alpha is rejected by default, but explicitly flattening it is supported.
     choose(page, ("alpha.png", png(True)))
     page.locator("#start").click()
@@ -63,11 +82,13 @@ def run(page):
         page.locator("#format").select_option(fmt)
         page.locator("#start").click()
         expect(page.locator("#status")).to_have_text("1 of 1 compressed successfully.", timeout=90000)
-        with page.expect_download() as event:
-            page.get_by_role("link", name="Download").click()
-        output = pathlib.Path(event.value.path()).read_bytes()
+        output = capture_download(page)
         assert len(output) <= 10000
-        assert output.startswith(b"\x89PNG") if fmt == "png" else output[:4] == b"RIFF" and output[8:12] == b"WEBP"
+        if fmt == "png":
+            assert output.startswith(b"\x89PNG")
+        else:
+            assert output[:4] == b"RIFF" and output[8:12] == b"WEBP"
+    page.screenshot(path=str(EVIDENCE / f"{name}-{layout}-webp.png"), full_page=True)
     # Impossible output on a valid file, with a strict 1 KB budget.
     page.locator("#format").select_option("jpeg")
     choose(page, ("noise.png", noisy_png()))
@@ -82,6 +103,8 @@ def run(page):
     expect(page.locator("#results article")).to_have_count(0)
     assert not errors, errors
     assert all(method == "GET" and (url.startswith(URL) or url.startswith("blob:")) for method, url in requests), requests
+    assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth"), "Horizontal overflow"
+    return {"requests": len(requests), "external_requests": 0, "page_errors": len(errors)}
 
 
 def noisy_png():
@@ -100,13 +123,42 @@ if __name__ == "__main__":
     threading.Thread(target=server.serve_forever, daemon=True).start()
     try:
         with sync_playwright() as playwright:
+            results = []
+            failures = []
             for name in ("chromium", "firefox", "webkit"):
                 browser = getattr(playwright, name).launch()
                 try:
-                    page = browser.new_page(viewport={"width": 390, "height": 844}, accept_downloads=True)
-                    run(page)
-                    print(f"{name}: browser compression and privacy smoke tests passed")
+                    for layout, viewport in (
+                        ("mobile", {"width": 390, "height": 844}),
+                        ("desktop", {"width": 1440, "height": 1000}),
+                    ):
+                        context = browser.new_context(viewport=viewport, accept_downloads=True)
+                        context.tracing.start(screenshots=True, snapshots=True, sources=True)
+                        page = context.new_page()
+                        start = time.monotonic()
+                        try:
+                            metrics = run(page, name, layout)
+                            results.append({"browser": name, "layout": layout, "status": "pass",
+                                            "seconds": round(time.monotonic() - start, 3), **metrics})
+                            context.tracing.stop()
+                            print(f"{name}/{layout}: passed", flush=True)
+                        except Exception as error:
+                            failures.append(f"{name}/{layout}: {error}")
+                            results.append({"browser": name, "layout": layout, "status": "fail",
+                                            "error": str(error)})
+                            try:
+                                page.screenshot(path=str(EVIDENCE / f"{name}-{layout}-failure.png"), full_page=True)
+                                context.tracing.stop(path=str(EVIDENCE / f"{name}-{layout}-trace.zip"))
+                            except Exception as diagnostic:
+                                print(f"Diagnostic capture failed: {diagnostic}", flush=True)
+                        finally:
+                            context.close()
                 finally:
                     browser.close()
+            (EVIDENCE / "browser-results.json").write_text(json.dumps({
+                "commit": os.environ.get("GITHUB_SHA"), "fixture": "deterministic synthetic PNG",
+                "results": results,
+            }, indent=2) + "\n")
+            assert not failures, "\n".join(failures)
     finally:
         server.shutdown()
