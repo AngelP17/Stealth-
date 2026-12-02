@@ -62,8 +62,12 @@ struct Args {
 
 fn parse_size(raw: &str) -> Result<usize, String> {
     let text = raw.trim().to_ascii_uppercase();
-    let split = text.find(|c: char| !c.is_ascii_digit()).unwrap_or(text.len());
-    let n = text[..split].parse::<usize>().map_err(|_| "expected integer size".to_string())?;
+    let split = text
+        .find(|c: char| !c.is_ascii_digit())
+        .unwrap_or(text.len());
+    let n = text[..split]
+        .parse::<usize>()
+        .map_err(|_| "expected integer size".to_string())?;
     let factor = match text[split..].trim() {
         "" | "B" => 1,
         "KB" => 1_000,
@@ -72,30 +76,63 @@ fn parse_size(raw: &str) -> Result<usize, String> {
         "MIB" => 1024 * 1024,
         _ => return Err("supported units: B, KB, MB, KiB, MiB".into()),
     };
-    n.checked_mul(factor).filter(|n| *n > 0).ok_or_else(|| "size is zero or too large".into())
+    n.checked_mul(factor)
+        .filter(|n| *n > 0)
+        .ok_or_else(|| "size is zero or too large".into())
 }
 
 fn supported_extension(path: &Path) -> bool {
     path.extension().and_then(|s| s.to_str()).is_some_and(|s| {
-        matches!(s.to_ascii_lowercase().as_str(), "jpg" | "jpeg" | "png" | "webp")
+        matches!(
+            s.to_ascii_lowercase().as_str(),
+            "jpg" | "jpeg" | "png" | "webp"
+        )
     })
 }
 
+/// Lossy display form for reports; reports must never panic on odd path bytes.
+fn show(path: &Path) -> String {
+    path.to_string_lossy().into_owned()
+}
+
+/// Temporary file in the output directory. `NamedTempFile` defaults to mode 0600 on Unix,
+/// which would leave every result unreadable to other users regardless of umask.
+#[cfg(unix)]
+fn new_temp(parent: &Path) -> std::io::Result<tempfile::NamedTempFile> {
+    use std::os::unix::fs::PermissionsExt;
+    let mut builder = tempfile::Builder::new();
+    // Subject to the process umask, exactly like any other newly created file.
+    builder.permissions(fs::Permissions::from_mode(0o666));
+    builder.tempfile_in(parent)
+}
+
+/// Non-Unix platforms have no mode bits to widen; the default is already correct there.
+#[cfg(not(unix))]
+fn new_temp(parent: &Path) -> std::io::Result<tempfile::NamedTempFile> {
+    tempfile::Builder::new().tempfile_in(parent)
+}
+
+/// Explicit arguments follow symlinks; directory scans below do not (see `collect_inputs`).
 fn collect_inputs(inputs: &[PathBuf]) -> Result<Vec<PathBuf>, String> {
     let mut files = Vec::new();
     for input in inputs {
-        let metadata = fs::symlink_metadata(input).map_err(|e| format!("{}: {e}", input.display()))?;
+        let metadata = fs::metadata(input).map_err(|e| format!("{}: {e}", input.display()))?;
         if metadata.is_dir() {
             for entry in fs::read_dir(input).map_err(|e| e.to_string())? {
                 let entry = entry.map_err(|e| e.to_string())?;
-                if entry.file_type().map_err(|e| e.to_string())?.is_file() && supported_extension(&entry.path()) {
+                if entry.file_type().map_err(|e| e.to_string())?.is_file()
+                    && supported_extension(&entry.path())
+                {
                     files.push(entry.path());
                 }
             }
         } else if metadata.is_file() {
             files.push(input.clone());
         } else {
-            return Err(format!("not a regular file or directory: {}", input.display()));
+            return Err(format!(
+                "not a regular file or directory: {}",
+                input.display()
+            ));
         }
     }
     files.sort();
@@ -106,16 +143,34 @@ fn collect_inputs(inputs: &[PathBuf]) -> Result<Vec<PathBuf>, String> {
 }
 
 fn run_one(input: &Path, output: &Path, options: Options) -> Result<Value, String> {
+    let exists = || format!("output already exists: {}", output.display());
+    // Cheap early exit; `persist_noclobber` below is still the authority under races.
+    if output.symlink_metadata().is_ok() {
+        return Err(exists());
+    }
     let file = File::open(input).map_err(|e| e.to_string())?;
     let mut bytes = Vec::new();
-    file.take((MAX_INPUT_BYTES + 1) as u64).read_to_end(&mut bytes).map_err(|e| e.to_string())?;
+    file.take((MAX_INPUT_BYTES + 1) as u64)
+        .read_to_end(&mut bytes)
+        .map_err(|e| e.to_string())?;
     let result = compress(&bytes, options).map_err(|e| e.to_string())?;
     let parent = output.parent().ok_or("output has no parent")?;
-    let mut temp = tempfile::NamedTempFile::new_in(parent).map_err(|e| e.to_string())?;
+    let mut temp = new_temp(parent).map_err(|e| e.to_string())?;
     temp.write_all(&result.bytes).map_err(|e| e.to_string())?;
     temp.as_file().sync_all().map_err(|e| e.to_string())?;
-    temp.persist_noclobber(output).map_err(|e| e.to_string())?;
-    Ok(json!({"status": "ok", "input": input, "output": output, "report": result.report}))
+    temp.persist_noclobber(output).map_err(|e| {
+        if e.error.kind() == std::io::ErrorKind::AlreadyExists {
+            exists()
+        } else {
+            e.to_string()
+        }
+    })?;
+    Ok(json!({
+        "status": "ok",
+        "input": show(input),
+        "output": show(output),
+        "report": result.report,
+    }))
 }
 
 fn run(args: Args) -> Result<bool, String> {
@@ -128,11 +183,16 @@ fn run(args: Args) -> Result<bool, String> {
     options.allow_resize = args.allow_resize;
     options.min_short_edge = args.min_short_edge;
     options.flatten_alpha = args.flatten_alpha;
+    options.validate().map_err(|e| e.to_string())?;
     let inputs = collect_inputs(&args.inputs)?;
     let mut used = HashSet::new();
     let mut tasks = Vec::new();
     for input in inputs {
-        let stem = input.file_stem().and_then(|s| s.to_str()).ok_or("input stem must be UTF-8")?;
+        // Lossy so one oddly named file cannot abort the batch; collisions are still caught.
+        let stem = input
+            .file_stem()
+            .map(|s| s.to_string_lossy().into_owned())
+            .ok_or("input has no file name")?;
         let name = format!("{stem}.stealth.{}", options.format.extension());
         if !used.insert(name.to_lowercase()) {
             return Err(format!("output name collision: {name}"));
@@ -141,14 +201,26 @@ fn run(args: Args) -> Result<bool, String> {
         tasks.push((input, output));
     }
     fs::create_dir_all(&args.out_dir).map_err(|e| e.to_string())?;
-    let pool = rayon::ThreadPoolBuilder::new().num_threads(usize::from(args.jobs)).build().map_err(|e| e.to_string())?;
+    let pool = rayon::ThreadPoolBuilder::new()
+        .num_threads(usize::from(args.jobs))
+        .build()
+        .map_err(|e| e.to_string())?;
     let results: Vec<_> = pool.install(|| {
-        tasks.par_iter().map(|(input, output)| {
-            match run_one(input, output, options) {
+        tasks
+            .par_iter()
+            .map(|(input, output)| match run_one(input, output, options) {
                 Ok(value) => (true, value),
-                Err(error) => (false, json!({"status": "error", "input": input, "output": output, "error": error})),
-            }
-        }).collect()
+                Err(error) => (
+                    false,
+                    json!({
+                        "status": "error",
+                        "input": show(input),
+                        "output": show(output),
+                        "error": error,
+                    }),
+                ),
+            })
+            .collect()
     });
     let mut success = true;
     for (ok, value) in results {
@@ -156,10 +228,19 @@ fn run(args: Args) -> Result<bool, String> {
         if args.json {
             println!("{value}");
         } else if ok {
-            println!("{} -> {} ({} bytes, {} attempts)",
-                value["input"], value["output"], value["report"]["output_bytes"], value["report"]["attempts"]);
+            println!(
+                "{} -> {} ({} bytes, {} attempts)",
+                value["input"].as_str().unwrap_or_default(),
+                value["output"].as_str().unwrap_or_default(),
+                value["report"]["output_bytes"],
+                value["report"]["attempts"]
+            );
         } else {
-            eprintln!("{}: {}", value["input"], value["error"]);
+            eprintln!(
+                "{}: {}",
+                value["input"].as_str().unwrap_or_default(),
+                value["error"].as_str().unwrap_or_default()
+            );
         }
     }
     Ok(success)

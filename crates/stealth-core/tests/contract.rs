@@ -30,33 +30,52 @@ fn encodes_decodable_images_in_all_formats() {
 #[test]
 fn impossible_target_is_an_error_with_actual_smallest_size() {
     let error = compress(&fixture(false), Options::new(1, Format::Jpeg)).unwrap_err();
-    assert!(matches!(error, Error::TargetUnreachable { target_bytes: 1, closest_bytes } if closest_bytes > 1));
+    assert!(
+        matches!(error, Error::TargetUnreachable { target_bytes: 1, closest_bytes } if closest_bytes > 1)
+    );
 }
 
 #[test]
 fn transparency_is_not_silently_lost() {
     let input = fixture(true);
-    assert!(matches!(compress(&input, Options::new(100_000, Format::Jpeg)), Err(Error::AlphaLoss)));
+    assert!(matches!(
+        compress(&input, Options::new(100_000, Format::Jpeg)),
+        Err(Error::AlphaLoss)
+    ));
     let mut options = Options::new(100_000, Format::Jpeg);
     options.flatten_alpha = true;
     assert!(compress(&input, options).unwrap().report.flattened_alpha);
     let output = compress(&input, Options::new(100_000, Format::Webp)).unwrap();
-    assert_eq!(image::load_from_memory(&output.bytes).unwrap().to_rgba8().get_pixel(0, 0)[3], 120);
+    assert_eq!(
+        image::load_from_memory(&output.bytes)
+            .unwrap()
+            .to_rgba8()
+            .get_pixel(0, 0)[3],
+        120
+    );
 }
 
 #[test]
 fn invalid_input_and_options_fail() {
     assert!(compress(b"not an image", Options::new(1000, Format::Jpeg)).is_err());
-    assert!(matches!(compress(&fixture(false), Options::new(0, Format::Jpeg)), Err(Error::InvalidOptions(_))));
+    assert!(matches!(
+        compress(&fixture(false), Options::new(0, Format::Jpeg)),
+        Err(Error::InvalidOptions(_))
+    ));
 }
 
 #[test]
 fn repeated_runs_are_deterministic() {
     let input = fixture(false);
-    let options = Options::new(1200, Format::Jpeg);
+    // 3000 bytes is feasible for this fixture (smallest reachable at quality 40 is ~1.6 KB)
+    // but still tight enough that the search has to reject the high-quality samples.
+    let options = Options::new(3000, Format::Jpeg);
     let a = compress(&input, options).unwrap();
     let b = compress(&input, options).unwrap();
+    assert!(a.bytes.len() <= 3000);
+    assert!(a.report.quality.unwrap() < options.max_quality);
     assert_eq!(a.bytes, b.bytes);
+    assert_eq!(a.report.attempts, b.report.attempts);
 }
 
 proptest! {

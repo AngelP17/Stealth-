@@ -1,11 +1,21 @@
-# Static review notes
+# Review notes
 
-These are known items to resolve during the first local Rust build, not claimed test failures.
+Status of the items from the original static review. Measured evidence is in [VALIDATION.md](VALIDATION.md).
 
-- Run rustfmt before expecting the formatting job to pass. The search helper `probe` has eight arguments and may trigger Clippy's `too_many_arguments`; consider a `SearchState` struct to hold attempts, closest and best. Review other Clippy findings.
-- The deterministic JPEG test uses a small fixed target; if that is infeasible with the fixture/quality floor, choose a validated feasible target rather than weakening the target invariant.
-- `cargo test --workspace --all-targets` may execute the custom benchmark in debug mode; use `cargo test --workspace` for ordinary tests and `cargo bench` separately if CI is too slow.
-- Review image decoder allocation behavior, 16-bit alpha conversion and color profile handling. Limits are not a sandbox. Keep resize opt-in.
-- Add CLI integration tests for existing destination, same-name collisions, failure exit codes, mixed batches, and non-UTF-8 paths. Validate real image fixtures and EXIF rotation. No user photos are committed.
-- Search optimizes sampled quality per stage, not perceptual similarity or global optimum. Full chroma takes priority over subsampled higher numeric quality by design. If the floor fails and no coarse sample fits, a narrow feasible island may be missed; document or improve after benchmarks.
-- Generate and commit Cargo.lock, then add --locked to CI and release commands. Confirm workflow permission and Actions results before tagging.
+## Resolved
+
+- rustfmt: applied. The format job passes locally.
+- `probe` had eight arguments and tripped Clippy `too_many_arguments`: counters moved into a `Stats` struct.
+- Deterministic JPEG test used an infeasible target: replaced with a validated feasible target; the invariant was not weakened.
+- `cargo test --all-targets` ran the custom benchmark in debug mode (about 60 s): CI now uses `cargo test --workspace`.
+- CLI integration tests added for existing destination, name collisions, failure exit codes, mixed batches, non-UTF-8 paths, symlinks, umask, transparency and resize opt-in.
+- Real fixtures for EXIF rotation, 16-bit PNG, APNG, animated WebP, hostile headers and truncation are generated in code; no user photos are committed.
+- `Cargo.lock` committed; `--locked` added to CI and release commands.
+- 16-bit alpha handling inspected: the transparency check no longer allocates a converted copy.
+
+## Still open
+
+- Decoder allocation behavior: dimension and size caps are enforced before decoding, and peak RSS stayed under about 350 MiB on 16 MP inputs, but limits are not a sandbox. Isolate or harden further if untrusted input becomes a product requirement.
+- Color profiles: ICC data is neither read nor written.
+- The search optimizes sampled encoder quality per stage, not perceptual similarity or a global optimum. Full chroma takes priority over a higher numeric quality with subsampling, by design. If the floor fails and no coarse sample fits, a narrow feasible island can be missed.
+- Release workflow run; real `cargo-fuzz` run; photo-corpus benchmark and comparison against other encoders; action SHA pinning; MSRV.

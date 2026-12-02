@@ -18,8 +18,11 @@ jobs:
         with:
           components: rustfmt, clippy
       - uses: Swatinem/rust-cache@v2
-      - run: cargo test --workspace --all-targets
-      - run: cargo clippy --workspace --all-targets -- -D warnings
+      # Plain `cargo test` (not --all-targets): the custom benchmark target would otherwise run
+      # in debug mode and take about a minute per OS.
+      - run: cargo test --workspace --locked
+      - run: cargo clippy --workspace --all-targets --locked -- -D warnings
+      - run: cargo build --release -p stealth-cli --locked
   format:
     runs-on: ubuntu-latest
     steps:
