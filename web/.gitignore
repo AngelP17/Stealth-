@@ -1,0 +1,4 @@
+/public/pkg/
+/wasm/target/
+/test-results/
+/dist/

@@ -1,6 +1,6 @@
 [workspace]
 members = ["crates/stealth-core", "crates/stealth-cli"]
-exclude = ["fuzz"]
+exclude = ["fuzz", "web/wasm"]
 resolver = "2"
 
 [workspace.package]
