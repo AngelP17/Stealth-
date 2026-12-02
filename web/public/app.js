@@ -73,14 +73,17 @@ function render(file, reply, index, format) {
     archiveEntries.push({name:filename,blob});
     archiveReport.push({input:file.name,output:filename,status:"ok",input_bytes:file.size,...report});
     const url = URL.createObjectURL(blob);
-    urls.push(url);
+    // Use a separate binary download URL. Firefox may treat a URL already
+    // rendered as an image as an inline navigation rather than a download.
+    const downloadUrl = URL.createObjectURL(blob.slice(0, blob.size, "application/octet-stream"));
+    urls.push(url, downloadUrl);
     const image = node("img");
     image.src = url; image.alt = "Compressed preview"; image.loading = "lazy";
     const delta = 100 * (1-report.output_bytes/file.size);
     detail.append(node("p",bytes(file.size)+" → "+bytes(report.output_bytes)+" · "+(delta>=0?delta.toFixed(1)+"% smaller":(-delta).toFixed(1)+"% larger")));
     detail.append(node("p",report.width+" × "+report.height+" · "+report.attempts+" attempts"+(report.resized?" · resized":""),"muted"));
     const download = node("a","Download");
-    download.href = url;
+    download.href = downloadUrl;
     download.download = filename;
     row.append(image,detail,download);
   } else {

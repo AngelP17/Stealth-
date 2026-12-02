@@ -30,3 +30,7 @@ No hosting, public repository, licensing change, analytics, monetization, PWA ca
 ### Evidence
 
 The `browser-evidence` artifact contains actual full-page captures of the running application, a commit-linked JSON result report and diagnostic traces for failed cases. Fixtures are synthetic; screenshots are not mockups. See [Actions](https://github.com/AngelP17/Stealth-/actions/workflows/web.yml). A mobile viewport is not a physical-device test.
+
+### Batch export browser verification
+
+[Run 46989592520](https://github.com/AngelP17/Stealth-/actions/runs/46989592520) passed Chromium and WebKit at both mobile and desktop viewports, including ZIP extraction, report validation and no external network traffic. Firefox still timed out during a download. The follow-up uses separate binary download URLs and runs each browser independently. This is a compatibility candidate; do not claim Firefox passes before the new test succeeds.
