@@ -140,3 +140,52 @@ fn truncated_png_and_unapproved_alpha_loss_publish_nothing() {
     check_failure(&alpha_out, &result, &row);
     assert!(row["error"].as_str().unwrap().contains("transparency"));
 }
+
+#[test]
+fn jpeg_exif_orientation_is_applied_before_encoding() {
+    let dir = tempfile::tempdir().unwrap();
+    let input = dir.path().join("rotated.jpg");
+    let fixture = RgbImage::from_fn(48, 32, |x, _| {
+        if x < 24 {
+            Rgb([240, 10, 10])
+        } else {
+            Rgb([10, 10, 240])
+        }
+    });
+    fixture.save(&input).unwrap();
+    let encoded = fs::read(&input).unwrap();
+    assert_eq!(&encoded[..2], b"\xff\xd8");
+    // APP1: little-endian TIFF with a single SHORT orientation tag (6 = clockwise).
+    let exif = b"\xff\xe1\x00\x22Exif\x00\x00II*\x00\x08\x00\x00\x00\
+                 \x01\x00\x12\x01\x03\x00\x01\x00\x00\x00\x06\x00\x00\x00\x00\x00\x00\x00";
+    let mut with_orientation = encoded[..2].to_vec();
+    with_orientation.extend_from_slice(exif);
+    with_orientation.extend_from_slice(&encoded[2..]);
+    fs::write(&input, with_orientation).unwrap();
+
+    let (result, row) = run(&input, &dir.path().join("out"), "png", BUDGET);
+    let bytes = check_success(&input, &result, &row, BUDGET, ImageFormat::Png, (32, 48));
+    let decoded = image::load_from_memory(&bytes).unwrap().into_rgb8();
+    let top = decoded.get_pixel(16, 8);
+    let bottom = decoded.get_pixel(16, 40);
+    assert!(top[0] > top[2] && bottom[2] > bottom[0]);
+}
+
+#[cfg(windows)]
+#[test]
+fn long_unicode_paths_survive_the_cli_and_json_round_trip() {
+    let dir = tempfile::tempdir().unwrap();
+    // Individual components stay under normal filesystem component limits.
+    let mut nested = dir.path().to_path_buf();
+    for _ in 0..8 {
+        nested.push("long-stealth-beta-proof-directory");
+    }
+    let input = nested.join("prueba-宮城.png");
+    assert!(input.as_os_str().len() > 260);
+    fs::create_dir_all(&nested).unwrap();
+    RgbImage::from_pixel(16, 16, Rgb([5, 100, 200]))
+        .save(&input)
+        .unwrap();
+    let (result, row) = run(&input, &nested.join("out"), "png", BUDGET);
+    check_success(&input, &result, &row, BUDGET, ImageFormat::Png, (16, 16));
+}
