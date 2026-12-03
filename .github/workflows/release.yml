@@ -3,9 +3,10 @@ on:
   pull_request:
   push:
     tags: ["v*"]
-    branches: [main]
-    paths: ["release/v0.1.0.md"]
   workflow_dispatch:
+concurrency:
+  group: stealth-release-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 permissions:
   contents: read
 jobs:
@@ -27,6 +28,8 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: ${{ matrix.target }}
@@ -52,6 +55,9 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: actions/download-artifact@v4
         with:
           pattern: stealth-*
@@ -67,7 +73,8 @@ jobs:
             if [[ "$target" == *windows* ]]; then binary=stealth.exe; fi
             test -s "$dir/$binary"
             if [[ "$binary" == stealth ]]; then chmod +x "$dir/$binary"; fi
-            (cd "$dir" && zip -q "../../dist/stealth-$target.zip" "$binary")
+            cp LICENSE "$dir/LICENSE"
+            (cd "$dir" && zip -q "../../dist/stealth-$target.zip" "$binary" LICENSE)
             unzip -t "dist/stealth-$target.zip"
           done
           (cd dist && sha256sum *.zip > SHA256SUMS && sha256sum -c SHA256SUMS)
@@ -90,6 +97,8 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: wasm32-unknown-unknown
@@ -139,7 +148,7 @@ jobs:
   publish:
     if: >-
       always() && !cancelled() && needs.package.result == 'success' && github.event_name == 'push' &&
-      (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')) &&
+      startsWith(github.ref, 'refs/tags/v') &&
       (!contains(github.ref_name, '-beta.') || (needs.beta_browser.result == 'success' && needs.beta_evidence.result == 'success'))
     needs: [package, beta_browser, beta_evidence]
     runs-on: ubuntu-latest
@@ -150,6 +159,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: ${{ github.sha }}
+          persist-credentials: false
       - uses: actions/download-artifact@v4
         with:
           name: release-dry-run
@@ -171,6 +181,7 @@ jobs:
         run: |
           set -euo pipefail
           test -s static-preview/index.html
+          cp LICENSE static-preview/LICENSE
           (cd static-preview && zip -qr ../dist/stealth-web-preview.zip .)
           unzip -t dist/stealth-web-preview.zip
           (cd beta-evidence && zip -q ../dist/stealth-beta-evidence.zip *.json)
@@ -179,29 +190,15 @@ jobs:
             --arg run "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" \
             '{commit: $commit, ref: $ref, workflow_run: $run, signed_attestation: false}' > dist/BUILD-EVIDENCE.json
           (cd dist && sha256sum *.zip BUILD-EVIDENCE.json > SHA256SUMS && sha256sum -c SHA256SUMS)
-      - name: Publish private release
+      - name: Create release
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
           set -euo pipefail
-          # Release only in the private repository; never change its visibility.
-          test "$(gh api "repos/$GH_REPO" --jq .private)" = true
-          if [[ "$GITHUB_REF" == refs/heads/main ]]; then
-            # This one-time, explicit release request is triggered only by its notes file.
-            tag=v0.1.0
-            grep -Fx 'version = "0.1.0"' Cargo.toml
-            if gh release view "$tag" >/dev/null 2>&1; then
-              echo "Release already exists; refusing to replace it."
-              exit 1
-            fi
-            if git ls-remote --exit-code --tags origin "refs/tags/$tag" >/dev/null 2>&1; then
-              echo "Tag already exists; refusing to move or reuse it."
-              exit 1
-            fi
-            gh release create "$tag" dist/* --target "$GITHUB_SHA" --title "Stealth v0.1.0" --notes-file release/v0.1.0.md
-          elif [[ "$GITHUB_REF_NAME" == *-beta.* ]]; then
+          # Only explicit version tags can create a release, always as a draft.
+          if [[ "$GITHUB_REF_NAME" == *-beta.* ]]; then
             [[ "$GITHUB_REF_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+-beta\.[0-9]+$ ]]
             grep -Fx "version = \"${GITHUB_REF_NAME#v}\"" Cargo.toml
             gh release create "$GITHUB_REF_NAME" dist/* --verify-tag --draft --prerelease --generate-notes --title "Stealth $GITHUB_REF_NAME"

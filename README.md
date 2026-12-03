@@ -38,9 +38,11 @@ Use the extracted binary (./stealth or .\stealth.exe if not on PATH). Decimal KB
 
 ## Limitations
 
-Not a global optimizer; narrow feasible quality ranges may be missed. No ICC color management, animated input, lossy WebP, or guarantee of perceptual quality. Memory caps constrain inputs, not total RSS. Benchmark timing includes process startup and I/O. Fuzzing is not proof of safety. Windows reserved names and long paths remain untested. No macOS Intel or Linux ARM binary in this release.
+Not a global optimizer; narrow feasible quality ranges may be missed. No ICC color management, animated input, lossy WebP, or guarantee of perceptual quality. Memory caps constrain inputs, not total RSS. Benchmark timing includes process startup and I/O. Fuzzing is not proof of safety. Windows reserved names and long paths have regression coverage; see [claims and limitations](docs/CLAIMS.md). No macOS Intel or Linux ARM binary in this release.
 
-Private development repository. No public license has been selected; do not redistribute without permission.
+## License
+
+Stealth's original source is available under the [MIT License](LICENSE). Third-party dependencies and fixtures retain their own license terms. Stealth is under active development; the beta is not a stable or security-certified release. See [public readiness](docs/PUBLIC-READINESS.md) and [security guidance](SECURITY.md).
 
 ## Browser and beta status
 
