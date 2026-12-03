@@ -64,12 +64,15 @@ function render(file, reply, index, format) {
   row.dataset.state = reply.ok ? "ok" : "error";
   const visual = node("span","—","muted");
   const detail = node("div");
-  detail.append(node("strong",file.name));
+  const fileLabel = node("strong",file.name);
+  fileLabel.id = `result-file-${index}`;
+  detail.append(fileLabel);
   if (reply.ok) {
     const report = reply.report;
-    const blob = new Blob([reply.bytes],{type:"image/"+format});
+    const imageFormat = format === "png-palette" ? "png" : format;
+    const blob = new Blob([reply.bytes],{type:"image/"+imageFormat});
     const safeStem = file.name.replace(/\.[^.]+$/, "").replace(/[^\p{L}\p{N}._-]/gu,"_").slice(0,100) || "image";
-    const filename = safeStem+"."+String(index+1)+".stealth."+EXT[format];
+    const filename = safeStem+"."+String(index+1)+".stealth."+EXT[imageFormat];
     archiveEntries.push({name:filename,blob});
     archiveReport.push({input:file.name,output:filename,status:"ok",input_bytes:file.size,...report});
     const url = URL.createObjectURL(blob);
@@ -78,13 +81,14 @@ function render(file, reply, index, format) {
     const downloadUrl = URL.createObjectURL(blob.slice(0, blob.size, "application/octet-stream"));
     urls.push(url, downloadUrl);
     const image = node("img");
-    image.src = url; image.alt = "Compressed preview"; image.loading = "lazy";
+    image.src = url; image.alt = "Compressed preview of " + file.name; image.loading = "lazy";
     const delta = 100 * (1-report.output_bytes/file.size);
     detail.append(node("p",bytes(file.size)+" → "+bytes(report.output_bytes)+" · "+(delta>=0?delta.toFixed(1)+"% smaller":(-delta).toFixed(1)+"% larger")));
     detail.append(node("p",report.width+" × "+report.height+" · "+report.attempts+" attempts"+(report.resized?" · resized":""),"muted"));
     const download = node("a","Download");
     download.href = downloadUrl;
     download.download = filename;
+    download.setAttribute("aria-describedby", fileLabel.id);
     if (format === "webp") {
       detail.append(node("p","If your browser opens WebP instead of saving it, use Prepare ZIP to download the original compressed bytes.","muted"));
     }
@@ -116,12 +120,14 @@ async function prepareArchive(){
 }
 $("prepare-archive").addEventListener("click",prepareArchive);
 function stop(message) {
+  const restoreFocus = document.activeElement === $("cancel");
   generation++;
   pendingCancel?.();
   worker?.terminate(); worker=null;
   running=false;
   $("status").textContent=message;
   update();
+  if (restoreFocus) $("start").focus();
 }
 async function start() {
   if (running || !files.length) return;
@@ -133,7 +139,9 @@ async function start() {
   }
   const options={target,format:$("format").value,quality:Number($("quality").value),resize:$("resize").checked,alpha:$("alpha").checked};
   const snapshot=[...files]; const token=++generation;
+  const moveFocus = document.activeElement === $("start");
   running=true; releaseResults(); update();
+  if (moveFocus) $("cancel").focus();
   $("progress").max=snapshot.length;
   let successes=0;
   try {
@@ -172,7 +180,7 @@ $("dropzone").addEventListener("drop",e=>{e.preventDefault();$("dropzone").class
 $("format").addEventListener("change",update);
 $("quality").addEventListener("input",()=>$("quality-value").textContent=$("quality").value);
 document.querySelectorAll(".preset").forEach(button=>button.addEventListener("click",()=>{$("size").value=button.dataset.size;$("unit").value="1000";}));
-$("clear").addEventListener("click",()=>select([]));
+$("clear").addEventListener("click",()=>{select([]);$("files").focus();});
 $("start").addEventListener("click",start);
 $("cancel").addEventListener("click",()=>{$("progress-label").textContent="Cancelled";stop("Cancelled. Completed results are still available.");});
 window.addEventListener("pagehide",event=>{if(running)stop("Cancelled when leaving the page.");if(!event.persisted)urls.forEach(url=>URL.revokeObjectURL(url));});
