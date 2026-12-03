@@ -95,7 +95,7 @@ fn partitions(colors: Vec<Color>, max_colors: usize) -> Vec<Vec<Color>> {
 pub(crate) fn encode(image: &RgbaImage, max_colors: usize) -> Result<Vec<u8>, png::EncodingError> {
     let mut histogram = vec![Bin::default(); BINS];
     let mut transparent = false;
-    for pixel in image.as_raw().chunks_exact(4) {
+    for pixel in image.pixels().map(|pixel| &pixel.0) {
         if pixel[3] == 0 {
             transparent = true;
             continue;
@@ -135,15 +135,8 @@ pub(crate) fn encode(image: &RgbaImage, max_colors: usize) -> Result<Vec<u8>, pn
         alpha.push(mean[3]);
     }
     let indices: Vec<u8> = image
-        .as_raw()
-        .chunks_exact(4)
-        .map(|pixel| {
-            if pixel[3] == 0 {
-                0
-            } else {
-                lookup[key(pixel)]
-            }
-        })
+        .pixels()
+        .map(|pixel| if pixel[3] == 0 { 0 } else { lookup[key(&pixel.0)] })
         .collect();
     let mut out = Vec::new();
     let mut encoder = png::Encoder::new(&mut out, image.width(), image.height());

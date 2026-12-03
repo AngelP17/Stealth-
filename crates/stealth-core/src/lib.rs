@@ -84,9 +84,10 @@ impl Options {
                 "quality range must be within 1..=100",
             ));
         }
-        if self.palette_colors.is_some_and(|colors| {
-            self.format != Format::Png || !(2..=256).contains(&colors)
-        }) {
+        if self
+            .palette_colors
+            .is_some_and(|colors| self.format != Format::Png || !(2..=256).contains(&colors))
+        {
             return Err(Error::InvalidOptions(
                 "palette color limit must be 2..=256 and requires PNG output",
             ));
@@ -467,9 +468,7 @@ pub fn compress(input: &[u8], options: Options) -> Result<Encoded, Error> {
             &[Chroma::Full]
         };
         for &chroma in chromas {
-            if let Some(candidate) =
-                search_stage(codec, frame, options, chroma, &mut stats)?
-            {
+            if let Some(candidate) = search_stage(codec, frame, options, chroma, &mut stats)? {
                 let report = Report {
                     input_bytes: input.len(),
                     output_bytes: candidate.bytes.len(),
