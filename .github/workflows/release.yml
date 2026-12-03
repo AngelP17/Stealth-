@@ -133,10 +133,18 @@ jobs:
           set -euo pipefail
           cargo cyclonedx --manifest-path crates/stealth-cli/Cargo.toml --target all --format json
           cargo cyclonedx --manifest-path web/wasm/Cargo.toml --target wasm32-unknown-unknown --format json
-          jq -e '.bomFormat == "CycloneDX"' crates/stealth-cli/bom.json >/dev/null
-          jq -e '.bomFormat == "CycloneDX"' web/wasm/bom.json >/dev/null
-          cp crates/stealth-cli/bom.json beta-evidence/native-cli.cdx.json
-          cp web/wasm/bom.json beta-evidence/wasm.cdx.json
+          # cargo-cyclonedx 0.5.9 names SBOMs after their packages.
+          native_sbom=crates/stealth-cli/stealth-cli.cdx.json
+          wasm_sbom=web/wasm/stealth-web.cdx.json
+          for sbom in "$native_sbom" "$wasm_sbom"; do
+            if [[ ! -s "$sbom" ]]; then
+              echo "::error file=$sbom::Expected CycloneDX SBOM is missing or empty"
+              exit 1
+            fi
+            jq -e '.bomFormat == "CycloneDX"' "$sbom" >/dev/null
+          done
+          cp "$native_sbom" beta-evidence/native-cli.cdx.json
+          cp "$wasm_sbom" beta-evidence/wasm.cdx.json
           cargo metadata --locked --format-version 1 | jq '[.packages[] | {name, version, license, source}] | sort_by(.name, .version)' > beta-evidence/native-licenses.json
           cargo metadata --locked --manifest-path web/wasm/Cargo.toml --format-version 1 | jq '[.packages[] | {name, version, license, source}] | sort_by(.name, .version)' > beta-evidence/wasm-licenses.json
           git diff --exit-code -- Cargo.lock web/wasm/Cargo.lock
