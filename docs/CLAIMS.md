@@ -18,9 +18,10 @@ network access to download the locked dependencies.
 | Output decodes and matches the native JSON report | The beta proof identifies and decodes JPEG, PNG, and WebP, then compares byte counts and dimensions with the report. | Small generated fixtures; not an independent codec conformance suite. |
 | Default lossless paths preserve decoded pixels | The beta proof compares RGB samples for PNG/WebP and RGBA samples for PNG. | Does not establish 16-bit WebP fidelity, ICC color management or metadata preservation. |
 | Bad input and unreachable targets do not publish output | The beta proof checks truncated PNG, refused JPEG alpha loss and the impossible PNG target. [CLI integration tests](../crates/stealth-cli/tests/cli.rs) check no-clobber, mixed batches and invalid options. | No universal malformed-file guarantee. |
+| JPEG EXIF orientation is applied before the output is encoded | The beta proof injects a clockwise orientation into a rectangular JPEG and checks the resulting PNG dimensions and pixel placement. | One EXIF orientation fixture; does not assert metadata retention. |
+| The CLI can publish from a nested Unicode path longer than 260 units | Windows runs a dedicated long-path fixture through the real CLI and reads the actual path returned by its JSON report. | Does not establish behavior for reserved device names or all Windows filesystems. |
 | The browser can compress locally and download results | [Browser workspace](../web/README.md) documents the separately tested WASM app. | Browser CI is not physical Android/iOS testing, and this proof does not establish native/WASM parity. |
 
 [Performance evidence](PERFORMANCE.md) describes historical results and their
 limits. This proof does not measure peak memory, codec quality, or device
-support. Windows-specific reserved names and long paths are not claimed by this
-matrix.
+support. Windows reserved device names are not covered by this matrix.
