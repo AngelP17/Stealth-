@@ -27,7 +27,7 @@ Use the extracted binary (./stealth or .\stealth.exe if not on PATH). Decimal KB
 
 - stealth-core: decode, validate, normalize pixels, sample quality/chroma candidates, optionally resize, return bytes and a typed report.
 - stealth-cli: non-recursive batch processing, bounded worker pool, atomic no-clobber publication, JSON reports.
-- JPEG: bounded quality sampling with chroma fallback. PNG and WebP: lossless encoders of decoded pixels (WebP uses 8-bit pixels).
+- JPEG: bounded quality sampling with chroma fallback. PNG and WebP default to lossless encoders of decoded pixels (WebP uses 8-bit pixels). The beta additionally provides opt-in indexed PNG; see its limits in the beta notes.
 - Validation: unit/property/integration tests, cross-platform Clippy and builds, coverage-guided fuzzing, photo benchmarks, checksummed release archives.
 
 ## Evidence
@@ -44,4 +44,4 @@ Private development repository. No public license has been selected; do not redi
 
 ## Browser and beta status
 
-The independent [web workspace](web/README.md) uses the same engine through WebAssembly in a dedicated worker. Build and browser validation are separate from the native v0.1.0 release. Chromium, Firefox and WebKit desktop/mobile viewport jobs passed on the tested revision; physical-device testing is still open. See [beta gates and test instructions](docs/BETA.md). No public deployment is configured.
+The independent [web workspace](web/README.md) uses the same engine through WebAssembly in a dedicated worker. Build and browser validation are separate from the native v0.1.0 release. Chromium, Firefox and WebKit desktop/mobile viewport jobs passed on the tested revision; physical-device testing is still open. See [beta gates and test instructions](docs/BETA.md), [executable claims](docs/CLAIMS.md), and the [remaining engineering roadmap](docs/ROADMAP.md). No public deployment is configured.

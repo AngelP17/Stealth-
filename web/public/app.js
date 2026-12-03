@@ -69,9 +69,10 @@ function render(file, reply, index, format) {
   detail.append(fileLabel);
   if (reply.ok) {
     const report = reply.report;
-    const blob = new Blob([reply.bytes],{type:"image/"+format});
+    const imageFormat = format === "png-palette" ? "png" : format;
+    const blob = new Blob([reply.bytes],{type:"image/"+imageFormat});
     const safeStem = file.name.replace(/\.[^.]+$/, "").replace(/[^\p{L}\p{N}._-]/gu,"_").slice(0,100) || "image";
-    const filename = safeStem+"."+String(index+1)+".stealth."+EXT[format];
+    const filename = safeStem+"."+String(index+1)+".stealth."+EXT[imageFormat];
     archiveEntries.push({name:filename,blob});
     archiveReport.push({input:file.name,output:filename,status:"ok",input_bytes:file.size,...report});
     const url = URL.createObjectURL(blob);

@@ -51,6 +51,9 @@ struct Args {
     /// Explicitly flatten transparent pixels on white for JPEG.
     #[arg(long)]
     flatten_alpha: bool,
+    /// Explicitly quantize PNG output to an indexed palette with at most this many colors.
+    #[arg(long, value_parser = clap::value_parser!(u16).range(2..=256))]
+    palette_colors: Option<u16>,
     #[arg(long, default_value = "compressed")]
     out_dir: PathBuf,
     #[arg(long, default_value = "1", value_parser = clap::value_parser!(u8).range(1..=4))]
@@ -142,7 +145,39 @@ fn collect_inputs(inputs: &[PathBuf]) -> Result<Vec<PathBuf>, String> {
     Ok(files)
 }
 
+#[cfg(windows)]
+fn windows_reserved_output_name(name: &std::ffi::OsStr) -> bool {
+    let name = name.to_string_lossy();
+    let base = name
+        .split('.')
+        .next()
+        .unwrap_or_default()
+        .trim_end_matches(' ');
+    let alias = base.to_ascii_uppercase();
+    matches!(
+        alias.as_str(),
+        "CON" | "PRN" | "AUX" | "NUL" | "CONIN$" | "CONOUT$"
+    ) || alias
+        .strip_prefix("COM")
+        .or_else(|| alias.strip_prefix("LPT"))
+        .is_some_and(|suffix| {
+            matches!(
+                suffix,
+                "1" | "2" | "3" | "4" | "5" | "6" | "7" | "8" | "9" | "¹" | "²" | "³"
+            )
+        })
+}
+
 fn run_one(input: &Path, output: &Path, options: Options) -> Result<Value, String> {
+    #[cfg(windows)]
+    let output_name = output.file_name().ok_or("output has no file name")?;
+    #[cfg(windows)]
+    if windows_reserved_output_name(output_name) {
+        return Err(format!(
+            "reserved Windows output name: {}",
+            output.display()
+        ));
+    }
     let exists = || format!("output already exists: {}", output.display());
     // Cheap early exit; `persist_noclobber` below is still the authority under races.
     if output.symlink_metadata().is_ok() {
@@ -155,10 +190,27 @@ fn run_one(input: &Path, output: &Path, options: Options) -> Result<Value, Strin
         .map_err(|e| e.to_string())?;
     let result = compress(&bytes, options).map_err(|e| e.to_string())?;
     let parent = output.parent().ok_or("output has no parent")?;
-    let mut temp = new_temp(parent).map_err(|e| e.to_string())?;
+    #[cfg(windows)]
+    let parent_path = {
+        let parent = if parent.as_os_str().is_empty() {
+            Path::new(".")
+        } else {
+            parent
+        };
+        // tempfile uses MoveFileExW directly. Both paths must use the extended
+        // Windows namespace when the destination exceeds legacy MAX_PATH.
+        parent
+            .canonicalize()
+            .map_err(|e| format!("resolve output directory: {e}"))?
+    };
+    #[cfg(windows)]
+    let (publish_dir, publish_path) = (parent_path.as_path(), parent_path.join(output_name));
+    #[cfg(not(windows))]
+    let (publish_dir, publish_path) = (parent, output);
+    let mut temp = new_temp(publish_dir).map_err(|e| e.to_string())?;
     temp.write_all(&result.bytes).map_err(|e| e.to_string())?;
     temp.as_file().sync_all().map_err(|e| e.to_string())?;
-    temp.persist_noclobber(output).map_err(|e| {
+    temp.persist_noclobber(publish_path).map_err(|e| {
         if e.error.kind() == std::io::ErrorKind::AlreadyExists {
             exists()
         } else {
@@ -183,6 +235,7 @@ fn run(args: Args) -> Result<bool, String> {
     options.allow_resize = args.allow_resize;
     options.min_short_edge = args.min_short_edge;
     options.flatten_alpha = args.flatten_alpha;
+    options.palette_colors = args.palette_colors;
     options.validate().map_err(|e| e.to_string())?;
     let inputs = collect_inputs(&args.inputs)?;
     let mut used = HashSet::new();
@@ -260,6 +313,24 @@ fn main() -> ExitCode {
 #[cfg(test)]
 mod tests {
     use super::parse_size;
+
+    #[cfg(windows)]
+    #[test]
+    fn windows_output_names_exclude_device_aliases() {
+        use super::windows_reserved_output_name;
+        use std::ffi::OsStr;
+
+        for name in ["NUL.stealth.png", "coM2 .stealth.jpg", "LPT¹.stealth.webp"] {
+            assert!(windows_reserved_output_name(OsStr::new(name)), "{name}");
+        }
+        for name in [
+            "photo.stealth.png",
+            "com12.stealth.jpg",
+            "auxiliary.stealth.webp",
+        ] {
+            assert!(!windows_reserved_output_name(OsStr::new(name)), "{name}");
+        }
+    }
 
     #[test]
     fn sizes_have_explicit_units() {

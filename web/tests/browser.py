@@ -132,6 +132,27 @@ def run(page, name, layout):
         else:
             assert output[:4] == b"RIFF" and output[8:12] == b"WEBP"
     page.screenshot(path=str(EVIDENCE / f"{name}-{layout}-webp.png"), full_page=True)
+    # The palette mode is separate from default lossless PNG and exports an indexed PNG.
+    choose(page, ("palette.png", noisy_png()))
+    page.locator("#format").select_option(label="PNG · lossy palette, up to 128 colors")
+    page.locator("#size").fill("64")
+    page.locator("#start").click()
+    expect(page.locator("#status")).to_have_text("1 of 1 compressed successfully.", timeout=90000)
+    preview = page.locator("#results img")
+    expect(preview).to_be_visible()
+    preview.scroll_into_view_if_needed()
+    assert preview.evaluate("image => image.decode().then(() => image.naturalWidth)") == 128
+    link = page.get_by_role("link", name="Download", exact=True)
+    assert link.get_attribute("download").endswith(".png")
+    indexed = capture_download(page)
+    assert len(indexed) <= 64000 and indexed.startswith(b"\x89PNG\r\n\x1a\n")
+    assert indexed[25] == 3, "PNG IHDR color type must be indexed"
+    offset = 8
+    while indexed[offset + 4:offset + 8] != b"PLTE":
+        assert offset + 12 <= len(indexed), "Indexed PNG is missing its palette"
+        offset += 12 + int.from_bytes(indexed[offset:offset + 4], "big")
+    palette_bytes = int.from_bytes(indexed[offset:offset + 4], "big")
+    assert 0 < palette_bytes <= 128 * 3 and palette_bytes % 3 == 0
     # Impossible output on a valid file, with a strict 1 KB budget.
     page.locator("#format").select_option("jpeg")
     choose(page, ("noise.png", noisy_png()))
@@ -150,9 +171,45 @@ def run(page, name, layout):
     assert not errors, errors
     assert all(method == "GET" and (url.startswith(URL) or url.startswith("blob:")) for method, url in requests), requests
     assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth"), "Horizontal overflow"
-    return {"requests": len(requests), "external_requests": 0, "page_errors": len(errors),
+    if name == "chromium":
+        check_offline(page)
+    return {"offline_app_shell": "pass" if name == "chromium" else "not_run",
+            "requests": len(requests), "external_requests": 0, "page_errors": len(errors),
             "keyboard_flow": "pass",
+            "png_palette_indexed": "pass",
             "webp_download_path": "zip_fallback" if name == "firefox" else "direct"}
+
+
+def check_offline(page):
+    # The app must never register a worker before a deliberate opt-in.
+    assert page.evaluate("navigator.serviceWorker.getRegistrations().then(regs => regs.length)") == 0
+    assert page.evaluate("caches.keys().then(names => names.length)") == 0
+    page.evaluate("caches.open('other-app-unrelated')")
+    page.get_by_role("button", name="Enable offline mode").click()
+    expect(page.get_by_role("button", name="Disable offline mode")).to_be_enabled(timeout=25000)
+    page.wait_for_function("Boolean(navigator.serviceWorker.controller)", timeout=25000)
+    page.context.set_offline(True)
+    try:
+        # Open the app normally; a forced reload may intentionally bypass service workers.
+        page.goto(URL)
+        expect(page.get_by_role("button", name="Disable offline mode")).to_be_enabled()
+        choose(page, ("offline-user-file.png", png()))
+        page.locator("#start").click()
+        expect(page.locator("#status")).to_have_text("1 of 1 compressed successfully.", timeout=90000)
+        assert len(capture_download(page)) <= 200000
+        cache_paths = page.evaluate("""async () => {
+            const name = (await caches.keys()).find(key => key.startsWith('stealth-offline:'));
+            return (await (await caches.open(name)).keys()).map(r => new URL(r.url).pathname).sort();
+        }""")
+        assert cache_paths == sorted(['/' + path for path in (
+            'app.js', 'favicon.svg', 'index.html', 'offline.mjs', 'pkg/stealth_web.js',
+            'pkg/stealth_web_bg.wasm', 'site.webmanifest', 'style.css', 'worker.js', 'zip.mjs',
+        )])
+    finally:
+        page.context.set_offline(False)
+    page.get_by_role("button", name="Disable offline mode").click()
+    expect(page.get_by_role("button", name="Enable offline mode")).to_be_enabled()
+    assert page.evaluate("caches.keys()") == ["other-app-unrelated"]
 
 
 def noisy_png():

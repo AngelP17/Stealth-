@@ -6,10 +6,20 @@ on:
     branches: [main]
     paths: ["release/v0.1.0.md"]
   workflow_dispatch:
+    inputs:
+      candidate_sha:
+        description: "Full commit SHA for the beta candidate"
+        type: string
+        required: false
+      publish_beta:
+        description: "Publish the private beta if all checks pass"
+        type: boolean
+        default: false
 permissions:
   contents: read
 jobs:
   build:
+    if: github.event_name != 'workflow_dispatch' || github.ref != 'refs/heads/release/stealth-v0.2.0-beta.1' || inputs.candidate_sha == github.sha
     strategy:
       fail-fast: false
       matrix:
@@ -82,10 +92,10 @@ jobs:
           if-no-files-found: error
           retention-days: 14
   beta_browser:
-    if: startsWith(github.ref, 'refs/tags/v') && contains(github.ref_name, '-beta.')
+    if: (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/release/stealth-v0.2.0-beta.1' && inputs.candidate_sha == github.sha) || (startsWith(github.ref, 'refs/tags/v') && contains(github.ref_name, '-beta.'))
     uses: ./.github/workflows/web.yml
   beta_evidence:
-    if: github.event_name == 'workflow_dispatch' || (startsWith(github.ref, 'refs/tags/v') && contains(github.ref_name, '-beta.'))
+    if: (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/release/stealth-v0.2.0-beta.1' && inputs.candidate_sha == github.sha) || (startsWith(github.ref, 'refs/tags/v') && contains(github.ref_name, '-beta.'))
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -99,6 +109,12 @@ jobs:
             .
             web/wasm
           key: beta-evidence
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
       - name: Install pinned release tooling
         run: |
           cargo install wasm-bindgen-cli --version 0.2.127 --locked
@@ -122,8 +138,8 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          cargo cyclonedx --manifest-path crates/stealth-cli/Cargo.toml --format json
-          cargo cyclonedx --manifest-path web/wasm/Cargo.toml --format json
+          cargo cyclonedx --manifest-path crates/stealth-cli/Cargo.toml --target all --format json
+          cargo cyclonedx --manifest-path web/wasm/Cargo.toml --target wasm32-unknown-unknown --format json
           jq -e '.bomFormat == "CycloneDX"' crates/stealth-cli/bom.json >/dev/null
           jq -e '.bomFormat == "CycloneDX"' web/wasm/bom.json >/dev/null
           cp crates/stealth-cli/bom.json beta-evidence/native-cli.cdx.json
@@ -138,9 +154,12 @@ jobs:
           retention-days: 30
   publish:
     if: >-
-      always() && !cancelled() && needs.package.result == 'success' && github.event_name == 'push' &&
-      (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')) &&
-      (!contains(github.ref_name, '-beta.') || (needs.beta_browser.result == 'success' && needs.beta_evidence.result == 'success'))
+      always() && !cancelled() && needs.package.result == 'success' &&
+      ((((github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/release/stealth-v0.2.0-beta.1' && inputs.candidate_sha == github.sha) && inputs.publish_beta) || (startsWith(github.ref, 'refs/tags/v') && contains(github.ref_name, '-beta.'))) &&
+        needs.beta_browser.result == 'success' && needs.beta_evidence.result == 'success' ||
+        (github.event_name == 'push' &&
+          (github.ref == 'refs/heads/main' ||
+           (startsWith(github.ref, 'refs/tags/v') && !contains(github.ref_name, '-beta.')))))
     needs: [package, beta_browser, beta_evidence]
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -156,17 +175,17 @@ jobs:
           path: dist
       - run: cd dist && sha256sum -c SHA256SUMS
       - uses: actions/download-artifact@v4
-        if: contains(github.ref_name, '-beta.')
+        if: (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/release/stealth-v0.2.0-beta.1' && inputs.candidate_sha == github.sha) || (startsWith(github.ref, 'refs/tags/v') && contains(github.ref_name, '-beta.'))
         with:
           name: stealth-web-preview
           path: static-preview
       - uses: actions/download-artifact@v4
-        if: contains(github.ref_name, '-beta.')
+        if: (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/release/stealth-v0.2.0-beta.1' && inputs.candidate_sha == github.sha) || (startsWith(github.ref, 'refs/tags/v') && contains(github.ref_name, '-beta.'))
         with:
           name: beta-release-evidence
           path: beta-evidence
       - name: Package beta web preview and write build evidence
-        if: contains(github.ref_name, '-beta.')
+        if: (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/release/stealth-v0.2.0-beta.1' && inputs.candidate_sha == github.sha) || (startsWith(github.ref, 'refs/tags/v') && contains(github.ref_name, '-beta.'))
         shell: bash
         run: |
           set -euo pipefail
@@ -188,7 +207,16 @@ jobs:
           set -euo pipefail
           # Release only in the private repository; never change its visibility.
           test "$(gh api "repos/$GH_REPO" --jq .private)" = true
-          if [[ "$GITHUB_REF" == refs/heads/main ]]; then
+          if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch && "$GITHUB_REF" == refs/heads/release/stealth-v0.2.0-beta.1 ]]; then
+            test -s release/v0.2.0-beta.1.md
+            tag=v0.2.0-beta.1
+            grep -Fx 'version = "0.2.0-beta.1"' Cargo.toml
+            if gh release view "$tag" >/dev/null 2>&1 || git ls-remote --exit-code --tags origin "refs/tags/$tag" >/dev/null 2>&1; then
+              echo 'Beta already has a tag or release; refusing to replace it.'
+              exit 1
+            fi
+            gh release create "$tag" dist/* --target "$GITHUB_SHA" --prerelease --title "Stealth $tag" --notes-file "release/$tag.md"
+          elif [[ "$GITHUB_REF" == refs/heads/main ]]; then
             # This one-time, explicit release request is triggered only by its notes file.
             tag=v0.1.0
             grep -Fx 'version = "0.1.0"' Cargo.toml

@@ -22,3 +22,9 @@ Test on your actual phone or tablet, using the exact beta preview or the matchin
 ## Before a public launch
 
 Choose a license with the owner, check dependency and fixture terms, audit history for private material, generate a current software bill of materials and signed provenance where supported, and review hosting/distribution access. Keep any performance claims tied to reproducible data, hardware and codec settings.
+
+## Single CI run for the first beta
+
+Use the **Release binaries** workflow already available on the default branch. Select `release/stealth-v0.2.0-beta.1`, paste the full reviewed candidate SHA as `candidate_sha`, and select `publish_beta` only when ready to publish. Without that explicit publish input, the manual run will not create a release. The workflow validates native archives, compiles the web preview once and runs the three browser engines against that same build. It publishes those archives and checksums from the same run only when every beta gate passes. It does not need a subsequent tag build of the candidate.
+
+Do local checks first. Avoid repeating full CI matrices for unrelated edits, and do not run a hosted candidate build if the remaining included budget cannot cover it. Keep the account spending cap in place.
