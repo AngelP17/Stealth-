@@ -120,6 +120,26 @@ def run(page, name, layout):
         else:
             assert output[:4] == b"RIFF" and output[8:12] == b"WEBP"
     page.screenshot(path=str(EVIDENCE / f"{name}-{layout}-webp.png"), full_page=True)
+    # The palette mode is separate from default lossless PNG and exports an indexed PNG.
+    choose(page, ("palette.png", noisy_png()))
+    page.locator("#format").select_option(label="PNG · lossy palette, up to 128 colors")
+    page.locator("#size").fill("64")
+    page.locator("#start").click()
+    expect(page.locator("#status")).to_have_text("1 of 1 compressed successfully.", timeout=90000)
+    preview = page.locator("#results img")
+    expect(preview).to_be_visible()
+    assert preview.evaluate("image => image.decode().then(() => image.naturalWidth)") == 128
+    link = page.get_by_role("link", name="Download", exact=True)
+    assert link.get_attribute("download").endswith(".png")
+    indexed = capture_download(page)
+    assert len(indexed) <= 64000 and indexed.startswith(b"\x89PNG\r\n\x1a\n")
+    assert indexed[25] == 3, "PNG IHDR color type must be indexed"
+    offset = 8
+    while indexed[offset + 4:offset + 8] != b"PLTE":
+        assert offset + 12 <= len(indexed), "Indexed PNG is missing its palette"
+        offset += 12 + int.from_bytes(indexed[offset:offset + 4], "big")
+    palette_bytes = int.from_bytes(indexed[offset:offset + 4], "big")
+    assert 0 < palette_bytes <= 128 * 3 and palette_bytes % 3 == 0
     # Impossible output on a valid file, with a strict 1 KB budget.
     page.locator("#format").select_option("jpeg")
     choose(page, ("noise.png", noisy_png()))
@@ -136,6 +156,7 @@ def run(page, name, layout):
     assert all(method == "GET" and (url.startswith(URL) or url.startswith("blob:")) for method, url in requests), requests
     assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth"), "Horizontal overflow"
     return {"requests": len(requests), "external_requests": 0, "page_errors": len(errors),
+            "png_palette_indexed": "pass",
             "webp_download_path": "zip_fallback" if name == "firefox" else "direct"}
 
 
