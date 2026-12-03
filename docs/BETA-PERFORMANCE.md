@@ -8,7 +8,7 @@ python benchmarks/beta_native.py --binary target/release/stealth \
   --revision "$(git rev-parse HEAD)" --output artifacts/beta-native.json
 ```
 
-Use the executable produced by your build (the existing executable may instead be named `stealth-cli` on some build paths; append `.exe` on Windows). On PowerShell, use `(git rev-parse HEAD)` for the revision. The revision argument must describe the binary under test, not merely the checkout containing the script. Use a new output filename for each run; existing results are never overwritten. Run `--include-large` separately to add a synthetic 4096×3072 JPEG stress case, optionally with a larger bounded per-trial `--timeout`. Default runs use 10 measured trials with one warm-up per case; 20–30 trials per case are preferable for a coarse p95.
+The executable is named `stealth`; append `.exe` on Windows. On PowerShell, use `(git rev-parse HEAD)` for the revision. The revision argument must describe the binary under test, not merely the checkout containing the script. Use a new output filename for each run; existing results are never overwritten. Run `--include-large` separately to add a synthetic 4096×3072 JPEG stress case, optionally with a larger bounded per-trial `--timeout`. Default runs use 10 measured trials with one warm-up per case; 20–30 trials per case are preferable for a coarse p95.
 
 ## What the harness measures
 
@@ -20,4 +20,4 @@ Use the executable produced by your build (the existing executable may instead b
 
 ## Validation scope
 
-The default protocol was exercised against the historical Linux CI v0.1.0 binary from [release dry run 46939550761](https://github.com/AngelP17/Stealth-/actions/runs/46939550761). That verifies the harness can run real CLI invocations and detect the expected budget, decoding, report, and failure contracts. Those smoke trials are not a new beta performance baseline. The current beta binary, GNU-time RSS path, competitor comparisons, and hardware/device performance are not reported here.
+The default cases and the optional 12.6 MP case were exercised against the historical Linux CI v0.1.0 binary from [release dry run 46939550761](https://github.com/AngelP17/Stealth-/actions/runs/46939550761). That verifies the harness can run real CLI invocations and detect the expected budget, decoding, report, and failure contracts. Those smoke trials are not a new beta performance baseline. The current beta binary, GNU-time RSS path, competitor comparisons, and hardware/device performance are not reported here.
