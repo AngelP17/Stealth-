@@ -84,12 +84,64 @@ jobs:
   beta_browser:
     if: startsWith(github.ref, 'refs/tags/v') && contains(github.ref_name, '-beta.')
     uses: ./.github/workflows/web.yml
+  beta_evidence:
+    if: github.event_name == 'workflow_dispatch' || (startsWith(github.ref, 'refs/tags/v') && contains(github.ref_name, '-beta.'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: |
+            .
+            web/wasm
+          key: beta-evidence
+      - name: Install pinned release tooling
+        run: |
+          cargo install wasm-bindgen-cli --version 0.2.127 --locked
+          cargo install cargo-audit --version 0.22.2 --locked
+          cargo install cargo-cyclonedx --version 0.5.9 --locked
+      - name: Check exact native and WASM lockfiles
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p beta-evidence
+          native=0
+          browser=0
+          cargo audit --file Cargo.lock --json > beta-evidence/native-audit.json || native=$?
+          cargo audit --file web/wasm/Cargo.lock --json > beta-evidence/wasm-audit.json || browser=$?
+          test "$native" -eq 0 && test "$browser" -eq 0
+      - name: Verify compression contract and native/WASM parity
+        run: |
+          python3 scripts/beta_proof.py > beta-evidence/native-proof.json
+          node scripts/beta_wasm_parity.cjs > beta-evidence/wasm-parity.json
+      - name: Generate source dependency SBOMs
+        shell: bash
+        run: |
+          set -euo pipefail
+          cargo cyclonedx --manifest-path crates/stealth-cli/Cargo.toml --format json
+          cargo cyclonedx --manifest-path web/wasm/Cargo.toml --format json
+          jq -e '.bomFormat == "CycloneDX"' crates/stealth-cli/bom.json >/dev/null
+          jq -e '.bomFormat == "CycloneDX"' web/wasm/bom.json >/dev/null
+          cp crates/stealth-cli/bom.json beta-evidence/native-cli.cdx.json
+          cp web/wasm/bom.json beta-evidence/wasm.cdx.json
+          git diff --exit-code -- Cargo.lock web/wasm/Cargo.lock
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: beta-release-evidence
+          path: beta-evidence/
+          if-no-files-found: warn
+          retention-days: 30
   publish:
     if: >-
       always() && !cancelled() && needs.package.result == 'success' && github.event_name == 'push' &&
       (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')) &&
-      (!contains(github.ref_name, '-beta.') || needs.beta_browser.result == 'success')
-    needs: [package, beta_browser]
+      (!contains(github.ref_name, '-beta.') || (needs.beta_browser.result == 'success' && needs.beta_evidence.result == 'success'))
+    needs: [package, beta_browser, beta_evidence]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -108,6 +160,11 @@ jobs:
         with:
           name: stealth-web-preview
           path: static-preview
+      - uses: actions/download-artifact@v4
+        if: contains(github.ref_name, '-beta.')
+        with:
+          name: beta-release-evidence
+          path: beta-evidence
       - name: Package beta web preview and write build evidence
         if: contains(github.ref_name, '-beta.')
         shell: bash
@@ -116,6 +173,8 @@ jobs:
           test -s static-preview/index.html
           (cd static-preview && zip -qr ../dist/stealth-web-preview.zip .)
           unzip -t dist/stealth-web-preview.zip
+          (cd beta-evidence && zip -q ../dist/stealth-beta-evidence.zip *.json)
+          unzip -t dist/stealth-beta-evidence.zip
           jq -n --arg commit "$GITHUB_SHA" --arg ref "$GITHUB_REF" \
             --arg run "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" \
             '{commit: $commit, ref: $ref, workflow_run: $run, signed_attestation: false}' > dist/BUILD-EVIDENCE.json
