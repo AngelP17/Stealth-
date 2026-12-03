@@ -155,10 +155,30 @@ fn run_one(input: &Path, output: &Path, options: Options) -> Result<Value, Strin
         .map_err(|e| e.to_string())?;
     let result = compress(&bytes, options).map_err(|e| e.to_string())?;
     let parent = output.parent().ok_or("output has no parent")?;
-    let mut temp = new_temp(parent).map_err(|e| e.to_string())?;
+    #[cfg(windows)]
+    let parent_path = {
+        let parent = if parent.as_os_str().is_empty() {
+            Path::new(".")
+        } else {
+            parent
+        };
+        // tempfile uses MoveFileExW directly. Both paths must use the extended
+        // Windows namespace when the destination exceeds legacy MAX_PATH.
+        parent
+            .canonicalize()
+            .map_err(|e| format!("resolve output directory: {e}"))?
+    };
+    #[cfg(windows)]
+    let (publish_dir, publish_path) = (
+        parent_path.as_path(),
+        parent_path.join(output.file_name().ok_or("output has no file name")?),
+    );
+    #[cfg(not(windows))]
+    let (publish_dir, publish_path) = (parent, output);
+    let mut temp = new_temp(publish_dir).map_err(|e| e.to_string())?;
     temp.write_all(&result.bytes).map_err(|e| e.to_string())?;
     temp.as_file().sync_all().map_err(|e| e.to_string())?;
-    temp.persist_noclobber(output).map_err(|e| {
+    temp.persist_noclobber(publish_path).map_err(|e| {
         if e.error.kind() == std::io::ErrorKind::AlreadyExists {
             exists()
         } else {
