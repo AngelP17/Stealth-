@@ -82,7 +82,7 @@ jobs:
           if-no-files-found: error
           retention-days: 14
   beta_browser:
-    if: startsWith(github.ref, 'refs/tags/v') && contains(github.ref_name, '-beta.')
+    if: github.event_name == 'workflow_dispatch' || (startsWith(github.ref, 'refs/tags/v') && contains(github.ref_name, '-beta.'))
     uses: ./.github/workflows/web.yml
   beta_evidence:
     if: github.event_name == 'workflow_dispatch' || (startsWith(github.ref, 'refs/tags/v') && contains(github.ref_name, '-beta.'))
