@@ -1,6 +1,6 @@
 # Stealth Web (Phase 2 preview)
 
-An offline-capable processing model (not an installed offline PWA): the host serves static HTML, CSS, JS and WASM. The browser performs all image processing in a dedicated worker. There is no image upload endpoint, analytics, tracking, account, backend, or external runtime asset. Initial page loading still requires the host.
+An opt-in offline-capable static application: the host serves static HTML, CSS, JS and WASM. The browser performs all image processing in a dedicated worker. There is no image upload endpoint, analytics, tracking, account, backend, or external runtime asset. Initial page loading requires the host. The optional offline shell caches only verified static app assets, not user images.
 
 ## Build and run
 
@@ -14,7 +14,8 @@ Open http://localhost:8000. Serve over HTTP(S), not file://. The wasm-bindgen CL
 ## Features
 - JPEG, PNG, WebP static images; batch file selection and drag/drop.
 - Exact target-size ceiling from the Rust core, with explicit unreachable errors.
-- JPEG quality floor, opt-in downscaling and alpha flattening.
+- JPEG and experimental lossy WebP quality floors, opt-in downscaling and JPEG alpha flattening.
+- Explicit indexed PNG (up to 128 colors) and experimental lossy WebP; defaults remain lossless for PNG and WebP.
 - Sequential background-worker processing, per-file progress, cancellation, timeout and individual error reports.
 - Output previews, actual byte sizes, dimensions and downloads.
 - Local batch ZIP export of successful outputs with a versioned JSON report (including failures). ZIP uses STORE, UTF-8 filenames, CRC32 and a bounded archive size. The target applies to each image, not the archive. Preparing an archive can consume additional browser memory; clearing results invalidates pending archive generation. Browser and independent ZIP checks verify the generated archive.

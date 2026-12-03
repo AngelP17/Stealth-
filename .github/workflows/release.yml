@@ -92,9 +92,9 @@ jobs:
     if: startsWith(github.ref, 'refs/tags/v') && contains(github.ref_name, '-beta.')
     uses: ./.github/workflows/web.yml
   beta_evidence:
-    if: github.event_name == 'workflow_dispatch' || (startsWith(github.ref, 'refs/tags/v') && contains(github.ref_name, '-beta.'))
+    if: github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch' || (startsWith(github.ref, 'refs/tags/v') && contains(github.ref_name, '-beta.'))
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
         with:
@@ -131,12 +131,14 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          cargo cyclonedx --manifest-path crates/stealth-cli/Cargo.toml --format json
-          cargo cyclonedx --manifest-path web/wasm/Cargo.toml --format json
+          cargo cyclonedx --manifest-path crates/stealth-cli/Cargo.toml --target all --format json
+          cargo cyclonedx --manifest-path web/wasm/Cargo.toml --target wasm32-unknown-unknown --format json
           jq -e '.bomFormat == "CycloneDX"' crates/stealth-cli/bom.json >/dev/null
           jq -e '.bomFormat == "CycloneDX"' web/wasm/bom.json >/dev/null
           cp crates/stealth-cli/bom.json beta-evidence/native-cli.cdx.json
           cp web/wasm/bom.json beta-evidence/wasm.cdx.json
+          cargo metadata --locked --format-version 1 | jq '[.packages[] | {name, version, license, source}] | sort_by(.name, .version)' > beta-evidence/native-licenses.json
+          cargo metadata --locked --manifest-path web/wasm/Cargo.toml --format-version 1 | jq '[.packages[] | {name, version, license, source}] | sort_by(.name, .version)' > beta-evidence/wasm-licenses.json
           git diff --exit-code -- Cargo.lock web/wasm/Cargo.lock
       - uses: actions/upload-artifact@v4
         if: always()

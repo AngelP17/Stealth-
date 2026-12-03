@@ -39,7 +39,9 @@ function update() {
   document.querySelectorAll(".preset").forEach(button=>button.disabled=running);
   $("archive").hidden = running || !archiveEntries.length;
   $("prepare-archive").disabled = preparing;
-  $("quality-field").hidden = $("format").value !== "jpeg";
+  const mode = $("format").value;
+  $("quality-field").hidden = mode !== "jpeg" && mode !== "webp-lossy";
+  $("quality-label").textContent = mode === "webp-lossy" ? "Minimum WebP quality" : "Minimum JPEG quality";
   $("alpha-field").hidden = $("format").value !== "jpeg";
 }
 function select(incoming) {
@@ -69,9 +71,10 @@ function render(file, reply, index, format) {
   detail.append(fileLabel);
   if (reply.ok) {
     const report = reply.report;
-    const blob = new Blob([reply.bytes],{type:"image/"+format});
+    const imageFormat = format === "png-palette" ? "png" : format === "webp-lossy" ? "webp" : format;
+    const blob = new Blob([reply.bytes],{type:"image/"+imageFormat});
     const safeStem = file.name.replace(/\.[^.]+$/, "").replace(/[^\p{L}\p{N}._-]/gu,"_").slice(0,100) || "image";
-    const filename = safeStem+"."+String(index+1)+".stealth."+EXT[format];
+    const filename = safeStem+"."+String(index+1)+".stealth."+EXT[imageFormat];
     archiveEntries.push({name:filename,blob});
     archiveReport.push({input:file.name,output:filename,status:"ok",input_bytes:file.size,...report});
     const url = URL.createObjectURL(blob);
@@ -88,7 +91,7 @@ function render(file, reply, index, format) {
     download.href = downloadUrl;
     download.download = filename;
     download.setAttribute("aria-describedby", fileLabel.id);
-    if (format === "webp") {
+    if (imageFormat === "webp") {
       detail.append(node("p","If your browser opens WebP instead of saving it, use Prepare ZIP to download the original compressed bytes.","muted"));
     }
     row.append(image,detail,download);

@@ -105,11 +105,14 @@ def run(page, name, layout):
     page.locator("#alpha").check()
     page.locator("#start").click()
     expect(page.locator("#status")).to_have_text("1 of 1 compressed successfully.", timeout=90000)
-    for fmt in ("png", "webp"):
+    for fmt in ("png", "webp", "webp-lossy"):
         page.locator("#format").select_option(fmt)
         page.locator("#start").click()
         expect(page.locator("#status")).to_have_text("1 of 1 compressed successfully.", timeout=90000)
-        if fmt == "webp" and name == "firefox":
+        if fmt == "webp-lossy":
+            expect(page.get_by_role("slider", name="Minimum WebP quality", exact=True)).to_be_visible()
+            assert page.locator("#results img").evaluate("image => image.decode().then(() => image.naturalWidth)") == 32
+        if fmt.startswith("webp") and name == "firefox":
             # Firefox may route WebP to its internal viewer instead of firing
             # a download event. Prove the user-visible ZIP fallback on the
             # unmodified browser profile, without treating it as direct save.
@@ -131,7 +134,27 @@ def run(page, name, layout):
             assert output.startswith(b"\x89PNG")
         else:
             assert output[:4] == b"RIFF" and output[8:12] == b"WEBP"
+            assert (b"VP8 " if fmt == "webp-lossy" else b"VP8L") in output
     page.screenshot(path=str(EVIDENCE / f"{name}-{layout}-webp.png"), full_page=True)
+    # Opt-in palette output must be a real indexed PNG with a bounded palette.
+    choose(page, ("palette.png", noisy_png()))
+    page.locator("#format").select_option("png-palette")
+    page.locator("#size").fill("64")
+    page.locator("#start").click()
+    expect(page.locator("#status")).to_have_text("1 of 1 compressed successfully.", timeout=90000)
+    preview = page.locator("#results img")
+    preview.scroll_into_view_if_needed()
+    assert preview.evaluate("image => image.decode().then(() => image.naturalWidth)") == 128
+    assert page.get_by_role("link", name="Download", exact=True).get_attribute("download").endswith(".png")
+    indexed = capture_download(page)
+    assert len(indexed) <= 64000 and indexed.startswith(b"\x89PNG\r\n\x1a\n")
+    assert indexed[25] == 3
+    offset = 8
+    while indexed[offset + 4:offset + 8] != b"PLTE":
+        assert offset + 12 <= len(indexed), "Indexed PNG is missing its palette"
+        offset += 12 + int.from_bytes(indexed[offset:offset + 4], "big")
+    palette_bytes = int.from_bytes(indexed[offset:offset + 4], "big")
+    assert 0 < palette_bytes <= 128 * 3 and palette_bytes % 3 == 0
     # Impossible output on a valid file, with a strict 1 KB budget.
     page.locator("#format").select_option("jpeg")
     choose(page, ("noise.png", noisy_png()))
@@ -155,6 +178,8 @@ def run(page, name, layout):
     return {"offline_app_shell": "pass" if name == "chromium" else "not_run",
             "requests": len(requests), "external_requests": 0, "page_errors": len(errors),
             "keyboard_flow": "pass",
+            "png_palette_indexed": "pass",
+            "webp_lossy": "pass",
             "webp_download_path": "zip_fallback" if name == "firefox" else "direct"}
 
 
