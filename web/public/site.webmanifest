@@ -1,0 +1,13 @@
+{
+  "id": "./",
+  "name": "Stealth Local Image Compression",
+  "short_name": "Stealth",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#101311",
+  "theme_color": "#101311",
+  "icons": [
+    {"src": "./favicon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any"}
+  ]
+}
