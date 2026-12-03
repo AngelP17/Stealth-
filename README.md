@@ -19,6 +19,8 @@ stealth photo.jpg --target-size 200KB
 stealth ./images --target-size 100KiB --allow-resize --jobs 2 --json
 stealth screenshot.png --format png --target-size 500KB
 stealth image.png --format webp --target-size 1MB
+stealth image.png --format png --palette-colors 128 --target-size 200KB
+stealth image.png --format webp --lossy-webp --target-size 200KB
 ```
 
 Use the extracted binary (./stealth or .\stealth.exe if not on PATH). Decimal KB = 1000 bytes; KiB = 1024 bytes. Outputs default to compressed/. Downscaling and alpha flattening are opt-in. Successful files never exceed the requested byte ceiling; failure reports the smallest sampled size. An output may be larger than its input if the target permits it.
@@ -27,7 +29,7 @@ Use the extracted binary (./stealth or .\stealth.exe if not on PATH). Decimal KB
 
 - stealth-core: decode, validate, normalize pixels, sample quality/chroma candidates, optionally resize, return bytes and a typed report.
 - stealth-cli: non-recursive batch processing, bounded worker pool, atomic no-clobber publication, JSON reports.
-- JPEG: bounded quality sampling with chroma fallback. PNG and WebP: lossless encoders of decoded pixels (WebP uses 8-bit pixels).
+- JPEG: bounded quality sampling with chroma fallback. PNG and WebP: lossless by default (WebP uses 8-bit pixels), with explicit indexed PNG and experimental lossy WebP modes.
 - Validation: unit/property/integration tests, cross-platform Clippy and builds, coverage-guided fuzzing, photo benchmarks, checksummed release archives.
 
 ## Evidence
@@ -38,12 +40,14 @@ Use the extracted binary (./stealth or .\stealth.exe if not on PATH). Decimal KB
 
 ## Limitations
 
-Not a global optimizer; narrow feasible quality ranges may be missed. No ICC color management, animated input, lossy WebP, or guarantee of perceptual quality. Memory caps constrain inputs, not total RSS. Benchmark timing includes process startup and I/O. Fuzzing is not proof of safety. Windows reserved names and long paths have regression coverage; see [claims and limitations](docs/CLAIMS.md). No macOS Intel or Linux ARM binary in this release.
+Not a global optimizer; narrow feasible quality ranges may be missed. No ICC color management, animated input, or guarantee of perceptual quality. Memory caps constrain inputs, not total RSS. Benchmark timing includes process startup and I/O. Fuzzing is not proof of safety. Windows reserved names and long paths have regression coverage; see [claims and limitations](docs/CLAIMS.md). No macOS Intel or Linux ARM binary in this release.
 
 ## License
 
 Stealth's original source is available under the [MIT License](LICENSE). Third-party dependencies and fixtures retain their own license terms. Stealth is under active development; the beta is not a stable or security-certified release. See [public readiness](docs/PUBLIC-READINESS.md) and [security guidance](SECURITY.md).
 
 ## Browser and beta status
+
+The source is a v0.2.0-beta.1 candidate, not a published or validated beta until the release gates pass. Lossy WebP is experimental and limits encoding frames to 4 million pixels; downscaling remains opt-in.
 
 The independent [web workspace](web/README.md) uses the same engine through WebAssembly in a dedicated worker. Build and browser validation are separate from the native v0.1.0 release. Chromium, Firefox and WebKit desktop/mobile viewport jobs passed on the tested revision; physical-device testing is still open. See [beta gates and test instructions](docs/BETA.md). No public deployment is configured.

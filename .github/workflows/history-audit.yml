@@ -1,0 +1,35 @@
+name: History secret audit
+on:
+  pull_request:
+    paths: [".github/workflows/history-audit.yml"]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  history:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Fetch public refs and install pinned scanner
+        shell: bash
+        run: |
+          set -euo pipefail
+          git fetch origin '+refs/heads/*:refs/remotes/origin/*' '+refs/tags/*:refs/tags/*' '+refs/pull/*/head:refs/audit/pull/*'
+          go install github.com/zricethezav/gitleaks/v8@v8.24.2
+      - name: Scan reachable history without exposing findings
+        shell: bash
+        run: |
+          set -euo pipefail
+          logfile=$(mktemp)
+          trap 'rm -f "$logfile"' EXIT
+          if "$(go env GOPATH)/bin/gitleaks" git --redact=100 --log-opts="--all" --exit-code 17 . >"$logfile" 2>&1; then
+            echo "Reachable history scan passed; artifacts, logs and deleted refs are not covered."
+          else
+            code=$?
+            echo "::error::History scan returned $code. Inspect locally with a redacted report; no findings are published."
+            exit "$code"
+          fi

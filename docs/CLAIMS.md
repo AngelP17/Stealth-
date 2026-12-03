@@ -36,8 +36,7 @@ node scripts/beta_wasm_parity.cjs
 ```
 
 This builds both locked workspaces and runs the shipped CLI and compiled
-WASM adapter over the same generated inputs. It checks JPEG, PNG and WebP
-success, transparent JPEG refusal, and unreachable PNG failure. Each
+WASM adapter over the same generated inputs. It checks JPEG, default PNG/WebP, indexed PNG and experimental lossy WebP success, transparent JPEG refusal, and unreachable default/indexed PNG and lossy WebP failures. Each
 response is checked against the same size ceiling, dimensions, format and
 report invariants. It does not require byte-identical codec output, exercise
 browser workers/downloads, or replace physical-device testing. Build and

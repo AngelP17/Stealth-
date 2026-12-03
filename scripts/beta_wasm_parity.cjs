@@ -41,9 +41,11 @@ function loadAdapter(work) {
 
 function nativeResult(input, target, format, output) {
   const name = process.platform === 'win32' ? 'stealth.exe' : 'stealth'
+  const base = format === 'png-palette' ? 'png' : format === 'webp-lossy' ? 'webp' : format
+  const flags = format === 'png-palette' ? ['--palette-colors', '128'] : format === 'webp-lossy' ? ['--lossy-webp'] : []
   const run = spawnSync(
     join(TARGET, 'release', name),
-    [input, '--target-size', String(target), '--format', format, '--out-dir', output, '--json'],
+    [input, '--target-size', String(target), '--format', base, '--out-dir', output, '--json', ...flags],
     {encoding: 'utf8', timeout: 15_000},
   )
   if (run.error) throw run.error
@@ -76,7 +78,16 @@ function verifyOutput({bytes, report}, input, target, format) {
   assert.equal(report.input_bytes, input.length)
   assert.equal(report.output_bytes, bytes.length)
   assert.equal(report.target_bytes, target)
-  assert.equal(report.format, format)
+  const base = format === 'png-palette' ? 'png' : format === 'webp-lossy' ? 'webp' : format
+  assert.equal(report.format, base)
+  if (format === 'png-palette') {
+    assert.equal(report.palette_color_limit, 128)
+    assert.equal(bytes[25], 3)
+  }
+  if (format === 'webp-lossy') {
+    assert.equal(report.webp_lossy, true)
+    assert.ok(bytes.includes(Buffer.from('VP8 ')))
+  }
   assert.equal(report.original_width, 24)
   assert.equal(report.original_height, 16)
   assert.equal(report.width, 24)
@@ -88,7 +99,7 @@ function verifyOutput({bytes, report}, input, target, format) {
     png: () => bytes.subarray(0, 8).toString('hex') === '89504e470d0a1a0a',
     webp: () => bytes.toString('ascii', 0, 4) === 'RIFF' && bytes.toString('ascii', 8, 12) === 'WEBP',
   }
-  assert.ok(signature[format](), 'output signature does not match its declared format')
+  assert.ok(signature[base](), 'output signature does not match its declared format')
 }
 
 function main() {
@@ -97,6 +108,10 @@ function main() {
     {name: 'jpeg-opaque', input: opaque, target: 8192, format: 'jpeg'},
     {name: 'png-transparent', input: transparent, target: 8192, format: 'png'},
     {name: 'webp-transparent', input: transparent, target: 8192, format: 'webp'},
+    {name: 'indexed-png', input: transparent, target: 8192, format: 'png-palette'},
+    {name: 'lossy-webp', input: transparent, target: 8192, format: 'webp-lossy'},
+    {name: 'indexed-unreachable', input: opaque, target: 1, format: 'png-palette', failure: /infeasible/},
+    {name: 'lossy-webp-unreachable', input: opaque, target: 1, format: 'webp-lossy', failure: /infeasible/},
     {name: 'jpeg-refuses-alpha', input: transparent, target: 8192, format: 'jpeg', failure: /transparency/},
     {name: 'png-unreachable', input: opaque, target: 1, format: 'png', failure: /infeasible/},
   ]

@@ -54,6 +54,9 @@ struct Args {
     /// Explicitly quantize PNG output to an indexed palette with at most this many colors.
     #[arg(long, value_parser = clap::value_parser!(u16).range(2..=256))]
     palette_colors: Option<u16>,
+    /// Explicitly opt in to quality-controlled lossy WebP encoding.
+    #[arg(long)]
+    lossy_webp: bool,
     #[arg(long, default_value = "compressed")]
     out_dir: PathBuf,
     #[arg(long, default_value = "1", value_parser = clap::value_parser!(u8).range(1..=4))]
@@ -236,6 +239,7 @@ fn run(args: Args) -> Result<bool, String> {
     options.min_short_edge = args.min_short_edge;
     options.flatten_alpha = args.flatten_alpha;
     options.palette_colors = args.palette_colors;
+    options.lossy_webp = args.lossy_webp;
     options.validate().map_err(|e| e.to_string())?;
     let inputs = collect_inputs(&args.inputs)?;
     let mut used = HashSet::new();
