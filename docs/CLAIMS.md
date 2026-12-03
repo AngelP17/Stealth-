@@ -25,3 +25,20 @@ network access to download the locked dependencies.
 [Performance evidence](PERFORMANCE.md) describes historical results and their
 limits. This proof does not measure peak memory, codec quality, or device
 support. Windows reserved device names are not covered by this matrix.
+
+## Native/WASM contract parity
+
+With Node.js, the `wasm32-unknown-unknown` Rust target and the matching
+`wasm-bindgen` CLI installed (see the [web build guide](../web/README.md)):
+
+```sh
+node scripts/beta_wasm_parity.cjs
+```
+
+This builds both locked workspaces and runs the shipped CLI and compiled
+WASM adapter over the same generated inputs. It checks JPEG, PNG and WebP
+success, transparent JPEG refusal, and unreachable PNG failure. Each
+response is checked against the same size ceiling, dimensions, format and
+report invariants. It does not require byte-identical codec output, exercise
+browser workers/downloads, or replace physical-device testing. Build and
+test failures exit nonzero and emit a versioned stdout JSON verdict.
