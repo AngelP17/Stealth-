@@ -170,7 +170,10 @@ fn run_one(input: &Path, output: &Path, options: Options) -> Result<Value, Strin
     let output_name = output.file_name().ok_or("output has no file name")?;
     #[cfg(windows)]
     if windows_reserved_output_name(output_name) {
-        return Err(format!("reserved Windows output name: {}", output.display()));
+        return Err(format!(
+            "reserved Windows output name: {}",
+            output.display()
+        ));
     }
     let exists = || format!("output already exists: {}", output.display());
     // Cheap early exit; `persist_noclobber` below is still the authority under races.
@@ -198,10 +201,7 @@ fn run_one(input: &Path, output: &Path, options: Options) -> Result<Value, Strin
             .map_err(|e| format!("resolve output directory: {e}"))?
     };
     #[cfg(windows)]
-    let (publish_dir, publish_path) = (
-        parent_path.as_path(),
-        parent_path.join(output_name),
-    );
+    let (publish_dir, publish_path) = (parent_path.as_path(), parent_path.join(output_name));
     #[cfg(not(windows))]
     let (publish_dir, publish_path) = (parent, output);
     let mut temp = new_temp(publish_dir).map_err(|e| e.to_string())?;
