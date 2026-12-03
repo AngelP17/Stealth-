@@ -4,11 +4,14 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="Compress JPEG, PNG and WebP images to a precise byte budget on your device. No image uploads.">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src blob: 'self'; connect-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src blob: 'self'; connect-src 'self'; worker-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
   <title>Stealth | Local image compression</title>
   <link rel="icon" href="./favicon.svg" type="image/svg+xml">
+  <meta name="theme-color" content="#101311">
+  <link rel="manifest" href="./site.webmanifest">
   <link rel="stylesheet" href="./style.css">
   <script type="module" src="./app.js"></script>
+  <script type="module" src="./offline.mjs"></script>
 </head>
 <body>
   <a class="skip-link" href="#main-content">Skip to main content</a>
@@ -56,6 +59,10 @@
     </section>
     <section class="details"><h2>Built for local processing.</h2><p>No accounts, upload endpoint, third-party scripts or analytics. Images stay in browser memory. Downloads are created locally; refreshing clears the session. The browser still downloads the application and its WebAssembly module from its host.</p><p>Static images only. Metadata is removed; color profiles are not preserved. Resizing, 8-bit conversion and JPEG encoding may change pixels. Very large images may exceed device memory.</p></section>
   </main>
+  <div class="offline-settings">
+    <button id="offline-toggle" class="secondary" hidden>Enable offline mode</button>
+    <p id="offline-status" class="muted" role="status">Stores only app files on this device. Never stores your images.</p>
+  </div>
   <footer>Stealth / Phase 2 preview <span>Rust + WebAssembly</span></footer>
 </body>
 </html>
