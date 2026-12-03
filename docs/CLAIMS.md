@@ -1,0 +1,26 @@
+# Stealth beta evidence
+
+Run the native CLI proof with stable Rust/Cargo and Python 3:
+
+```sh
+python3 scripts/beta_proof.py
+```
+
+Use `py -3 scripts/beta_proof.py` on Windows. The proof uses the locked
+workspace and generates its own small fixtures. Cargo output goes to stderr;
+stdout is one versioned JSON verdict. Exit 0 means both suites passed. Exit 1
+means at least one suite failed or could not run. The first Cargo run may need
+network access to download the locked dependencies.
+
+| Claim | Executable evidence | Boundary |
+| --- | --- | --- |
+| Native success respects the exact byte ceiling | [Beta CLI proof](../crates/stealth-cli/tests/beta_proof.rs) checks file length against the budget, including an exact-size success and a one-byte-smaller failure. | Not a promise that every requested target is feasible. |
+| Output decodes and matches the native JSON report | The beta proof identifies and decodes JPEG, PNG, and WebP, then compares byte counts and dimensions with the report. | Small generated fixtures; not an independent codec conformance suite. |
+| Default lossless paths preserve decoded pixels | The beta proof compares RGB samples for PNG/WebP and RGBA samples for PNG. | Does not establish 16-bit WebP fidelity, ICC color management or metadata preservation. |
+| Bad input and unreachable targets do not publish output | The beta proof checks truncated PNG, refused JPEG alpha loss and the impossible PNG target. [CLI integration tests](../crates/stealth-cli/tests/cli.rs) check no-clobber, mixed batches and invalid options. | No universal malformed-file guarantee. |
+| The browser can compress locally and download results | [Browser workspace](../web/README.md) documents the separately tested WASM app. | Browser CI is not physical Android/iOS testing, and this proof does not establish native/WASM parity. |
+
+[Performance evidence](PERFORMANCE.md) describes historical results and their
+limits. This proof does not measure peak memory, codec quality, or device
+support. Windows-specific reserved names and long paths are not claimed by this
+matrix.
