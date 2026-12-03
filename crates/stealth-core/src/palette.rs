@@ -136,7 +136,13 @@ pub(crate) fn encode(image: &RgbaImage, max_colors: usize) -> Result<Vec<u8>, pn
     }
     let indices: Vec<u8> = image
         .pixels()
-        .map(|pixel| if pixel[3] == 0 { 0 } else { lookup[key(&pixel.0)] })
+        .map(|pixel| {
+            if pixel[3] == 0 {
+                0
+            } else {
+                lookup[key(&pixel.0)]
+            }
+        })
         .collect();
     let mut out = Vec::new();
     let mut encoder = png::Encoder::new(&mut out, image.width(), image.height());
