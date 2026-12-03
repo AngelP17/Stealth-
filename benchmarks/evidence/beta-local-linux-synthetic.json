@@ -1,0 +1,736 @@
+{
+  "schema_version": 1,
+  "binary_revision_claimed": "83b9f16e88e32c7fd8583dff077ed9f43b78812c",
+  "binary_sha256": "76d80c27ec31e978daa0ba070367a00c3f3c763e26fc9a9e5638dffca5c37e1f",
+  "binary_version": "stealth-cli 0.2.0-beta.1",
+  "environment": {
+    "platform": "Linux-6.18.64-x86_64-with-glibc2.41",
+    "processor": null,
+    "logical_cpus": 9,
+    "python": "3.12.16",
+    "pillow": "13.0.0",
+    "rss_method": null
+  },
+  "settings": {
+    "warmups": 1,
+    "repeats": 5,
+    "timeout_s": 30
+  },
+  "cases": [
+    {
+      "name": "jpeg-default",
+      "dimensions": [
+        640,
+        480
+      ],
+      "alpha": false,
+      "format": "jpeg",
+      "budget": 150000,
+      "resize": false,
+      "expect_failure": false,
+      "fixture_sha256": "629a87dc99def0374d21029c911beda0ac3c53226ae9ff27761a926a2d6486be",
+      "warmup": {
+        "elapsed_ms": 46.747,
+        "rss_kib": null,
+        "return_code": 0,
+        "outcome": "ok",
+        "output_bytes": 128407,
+        "output_sha256": "4191d3e31184010808c655f77e6540334065dcf7db0e84b539f51b8e854970bd",
+        "report": {
+          "attempts": 8,
+          "chroma": "Full",
+          "flattened_alpha": false,
+          "format": "jpeg",
+          "height": 480,
+          "input_bytes": 131942,
+          "original_height": 480,
+          "original_width": 640,
+          "output_bytes": 128407,
+          "quality": 93,
+          "resized": false,
+          "target_bytes": 150000,
+          "width": 640
+        }
+      },
+      "samples": [
+        {
+          "elapsed_ms": 49.03,
+          "rss_kib": null,
+          "return_code": 0,
+          "outcome": "ok",
+          "output_bytes": 128407,
+          "output_sha256": "4191d3e31184010808c655f77e6540334065dcf7db0e84b539f51b8e854970bd",
+          "report": {
+            "attempts": 8,
+            "chroma": "Full",
+            "flattened_alpha": false,
+            "format": "jpeg",
+            "height": 480,
+            "input_bytes": 131942,
+            "original_height": 480,
+            "original_width": 640,
+            "output_bytes": 128407,
+            "quality": 93,
+            "resized": false,
+            "target_bytes": 150000,
+            "width": 640
+          }
+        },
+        {
+          "elapsed_ms": 43.976,
+          "rss_kib": null,
+          "return_code": 0,
+          "outcome": "ok",
+          "output_bytes": 128407,
+          "output_sha256": "4191d3e31184010808c655f77e6540334065dcf7db0e84b539f51b8e854970bd",
+          "report": {
+            "attempts": 8,
+            "chroma": "Full",
+            "flattened_alpha": false,
+            "format": "jpeg",
+            "height": 480,
+            "input_bytes": 131942,
+            "original_height": 480,
+            "original_width": 640,
+            "output_bytes": 128407,
+            "quality": 93,
+            "resized": false,
+            "target_bytes": 150000,
+            "width": 640
+          }
+        },
+        {
+          "elapsed_ms": 40.286,
+          "rss_kib": null,
+          "return_code": 0,
+          "outcome": "ok",
+          "output_bytes": 128407,
+          "output_sha256": "4191d3e31184010808c655f77e6540334065dcf7db0e84b539f51b8e854970bd",
+          "report": {
+            "attempts": 8,
+            "chroma": "Full",
+            "flattened_alpha": false,
+            "format": "jpeg",
+            "height": 480,
+            "input_bytes": 131942,
+            "original_height": 480,
+            "original_width": 640,
+            "output_bytes": 128407,
+            "quality": 93,
+            "resized": false,
+            "target_bytes": 150000,
+            "width": 640
+          }
+        },
+        {
+          "elapsed_ms": 41.592,
+          "rss_kib": null,
+          "return_code": 0,
+          "outcome": "ok",
+          "output_bytes": 128407,
+          "output_sha256": "4191d3e31184010808c655f77e6540334065dcf7db0e84b539f51b8e854970bd",
+          "report": {
+            "attempts": 8,
+            "chroma": "Full",
+            "flattened_alpha": false,
+            "format": "jpeg",
+            "height": 480,
+            "input_bytes": 131942,
+            "original_height": 480,
+            "original_width": 640,
+            "output_bytes": 128407,
+            "quality": 93,
+            "resized": false,
+            "target_bytes": 150000,
+            "width": 640
+          }
+        },
+        {
+          "elapsed_ms": 37.49,
+          "rss_kib": null,
+          "return_code": 0,
+          "outcome": "ok",
+          "output_bytes": 128407,
+          "output_sha256": "4191d3e31184010808c655f77e6540334065dcf7db0e84b539f51b8e854970bd",
+          "report": {
+            "attempts": 8,
+            "chroma": "Full",
+            "flattened_alpha": false,
+            "format": "jpeg",
+            "height": 480,
+            "input_bytes": 131942,
+            "original_height": 480,
+            "original_width": 640,
+            "output_bytes": 128407,
+            "quality": 93,
+            "resized": false,
+            "target_bytes": 150000,
+            "width": 640
+          }
+        }
+      ],
+      "summary": {
+        "measured_trials": 5,
+        "verified_successes": 5,
+        "verified_expected_failures": 0,
+        "measured_success_or_expected_failure_trials": 5,
+        "p50_ms": 41.592,
+        "p95_ms": 49.03,
+        "peak_rss_kib": null
+      }
+    },
+    {
+      "name": "png-lossless",
+      "dimensions": [
+        512,
+        384
+      ],
+      "alpha": true,
+      "format": "png",
+      "budget": 1048576,
+      "resize": false,
+      "expect_failure": false,
+      "fixture_sha256": "27cd03ba17b612d4f4011ae410cabee0e3ce5927ccd09b98a532823c97bcd377",
+      "warmup": {
+        "elapsed_ms": 33.313,
+        "rss_kib": null,
+        "return_code": 0,
+        "outcome": "ok",
+        "output_bytes": 37974,
+        "output_sha256": "0b59eef90eb5b37dd6004169d3927da1031c1bd0f9cdaead32873046727dc4fc",
+        "report": {
+          "attempts": 1,
+          "chroma": null,
+          "flattened_alpha": false,
+          "format": "png",
+          "height": 384,
+          "input_bytes": 101351,
+          "original_height": 384,
+          "original_width": 512,
+          "output_bytes": 37974,
+          "quality": null,
+          "resized": false,
+          "target_bytes": 1048576,
+          "width": 512
+        }
+      },
+      "samples": [
+        {
+          "elapsed_ms": 22.815,
+          "rss_kib": null,
+          "return_code": 0,
+          "outcome": "ok",
+          "output_bytes": 37974,
+          "output_sha256": "0b59eef90eb5b37dd6004169d3927da1031c1bd0f9cdaead32873046727dc4fc",
+          "report": {
+            "attempts": 1,
+            "chroma": null,
+            "flattened_alpha": false,
+            "format": "png",
+            "height": 384,
+            "input_bytes": 101351,
+            "original_height": 384,
+            "original_width": 512,
+            "output_bytes": 37974,
+            "quality": null,
+            "resized": false,
+            "target_bytes": 1048576,
+            "width": 512
+          }
+        },
+        {
+          "elapsed_ms": 34.245,
+          "rss_kib": null,
+          "return_code": 0,
+          "outcome": "ok",
+          "output_bytes": 37974,
+          "output_sha256": "0b59eef90eb5b37dd6004169d3927da1031c1bd0f9cdaead32873046727dc4fc",
+          "report": {
+            "attempts": 1,
+            "chroma": null,
+            "flattened_alpha": false,
+            "format": "png",
+            "height": 384,
+            "input_bytes": 101351,
+            "original_height": 384,
+            "original_width": 512,
+            "output_bytes": 37974,
+            "quality": null,
+            "resized": false,
+            "target_bytes": 1048576,
+            "width": 512
+          }
+        },
+        {
+          "elapsed_ms": 25.07,
+          "rss_kib": null,
+          "return_code": 0,
+          "outcome": "ok",
+          "output_bytes": 37974,
+          "output_sha256": "0b59eef90eb5b37dd6004169d3927da1031c1bd0f9cdaead32873046727dc4fc",
+          "report": {
+            "attempts": 1,
+            "chroma": null,
+            "flattened_alpha": false,
+            "format": "png",
+            "height": 384,
+            "input_bytes": 101351,
+            "original_height": 384,
+            "original_width": 512,
+            "output_bytes": 37974,
+            "quality": null,
+            "resized": false,
+            "target_bytes": 1048576,
+            "width": 512
+          }
+        },
+        {
+          "elapsed_ms": 22.934,
+          "rss_kib": null,
+          "return_code": 0,
+          "outcome": "ok",
+          "output_bytes": 37974,
+          "output_sha256": "0b59eef90eb5b37dd6004169d3927da1031c1bd0f9cdaead32873046727dc4fc",
+          "report": {
+            "attempts": 1,
+            "chroma": null,
+            "flattened_alpha": false,
+            "format": "png",
+            "height": 384,
+            "input_bytes": 101351,
+            "original_height": 384,
+            "original_width": 512,
+            "output_bytes": 37974,
+            "quality": null,
+            "resized": false,
+            "target_bytes": 1048576,
+            "width": 512
+          }
+        },
+        {
+          "elapsed_ms": 23.444,
+          "rss_kib": null,
+          "return_code": 0,
+          "outcome": "ok",
+          "output_bytes": 37974,
+          "output_sha256": "0b59eef90eb5b37dd6004169d3927da1031c1bd0f9cdaead32873046727dc4fc",
+          "report": {
+            "attempts": 1,
+            "chroma": null,
+            "flattened_alpha": false,
+            "format": "png",
+            "height": 384,
+            "input_bytes": 101351,
+            "original_height": 384,
+            "original_width": 512,
+            "output_bytes": 37974,
+            "quality": null,
+            "resized": false,
+            "target_bytes": 1048576,
+            "width": 512
+          }
+        }
+      ],
+      "summary": {
+        "measured_trials": 5,
+        "verified_successes": 5,
+        "verified_expected_failures": 0,
+        "measured_success_or_expected_failure_trials": 5,
+        "p50_ms": 23.444,
+        "p95_ms": 34.245,
+        "peak_rss_kib": null
+      }
+    },
+    {
+      "name": "webp-lossless",
+      "dimensions": [
+        512,
+        384
+      ],
+      "alpha": true,
+      "format": "webp",
+      "budget": 1048576,
+      "resize": false,
+      "expect_failure": false,
+      "fixture_sha256": "27cd03ba17b612d4f4011ae410cabee0e3ce5927ccd09b98a532823c97bcd377",
+      "warmup": {
+        "elapsed_ms": 7.124,
+        "rss_kib": null,
+        "return_code": 0,
+        "outcome": "ok",
+        "output_bytes": 192976,
+        "output_sha256": "ea19f83b40913902604eee9baad24f8a0464874fad5073a7ca055d323ada9039",
+        "report": {
+          "attempts": 1,
+          "chroma": null,
+          "flattened_alpha": false,
+          "format": "webp",
+          "height": 384,
+          "input_bytes": 101351,
+          "original_height": 384,
+          "original_width": 512,
+          "output_bytes": 192976,
+          "quality": null,
+          "resized": false,
+          "target_bytes": 1048576,
+          "width": 512
+        }
+      },
+      "samples": [
+        {
+          "elapsed_ms": 5.361,
+          "rss_kib": null,
+          "return_code": 0,
+          "outcome": "ok",
+          "output_bytes": 192976,
+          "output_sha256": "ea19f83b40913902604eee9baad24f8a0464874fad5073a7ca055d323ada9039",
+          "report": {
+            "attempts": 1,
+            "chroma": null,
+            "flattened_alpha": false,
+            "format": "webp",
+            "height": 384,
+            "input_bytes": 101351,
+            "original_height": 384,
+            "original_width": 512,
+            "output_bytes": 192976,
+            "quality": null,
+            "resized": false,
+            "target_bytes": 1048576,
+            "width": 512
+          }
+        },
+        {
+          "elapsed_ms": 7.097,
+          "rss_kib": null,
+          "return_code": 0,
+          "outcome": "ok",
+          "output_bytes": 192976,
+          "output_sha256": "ea19f83b40913902604eee9baad24f8a0464874fad5073a7ca055d323ada9039",
+          "report": {
+            "attempts": 1,
+            "chroma": null,
+            "flattened_alpha": false,
+            "format": "webp",
+            "height": 384,
+            "input_bytes": 101351,
+            "original_height": 384,
+            "original_width": 512,
+            "output_bytes": 192976,
+            "quality": null,
+            "resized": false,
+            "target_bytes": 1048576,
+            "width": 512
+          }
+        },
+        {
+          "elapsed_ms": 5.906,
+          "rss_kib": null,
+          "return_code": 0,
+          "outcome": "ok",
+          "output_bytes": 192976,
+          "output_sha256": "ea19f83b40913902604eee9baad24f8a0464874fad5073a7ca055d323ada9039",
+          "report": {
+            "attempts": 1,
+            "chroma": null,
+            "flattened_alpha": false,
+            "format": "webp",
+            "height": 384,
+            "input_bytes": 101351,
+            "original_height": 384,
+            "original_width": 512,
+            "output_bytes": 192976,
+            "quality": null,
+            "resized": false,
+            "target_bytes": 1048576,
+            "width": 512
+          }
+        },
+        {
+          "elapsed_ms": 5.152,
+          "rss_kib": null,
+          "return_code": 0,
+          "outcome": "ok",
+          "output_bytes": 192976,
+          "output_sha256": "ea19f83b40913902604eee9baad24f8a0464874fad5073a7ca055d323ada9039",
+          "report": {
+            "attempts": 1,
+            "chroma": null,
+            "flattened_alpha": false,
+            "format": "webp",
+            "height": 384,
+            "input_bytes": 101351,
+            "original_height": 384,
+            "original_width": 512,
+            "output_bytes": 192976,
+            "quality": null,
+            "resized": false,
+            "target_bytes": 1048576,
+            "width": 512
+          }
+        },
+        {
+          "elapsed_ms": 9.052,
+          "rss_kib": null,
+          "return_code": 0,
+          "outcome": "ok",
+          "output_bytes": 192976,
+          "output_sha256": "ea19f83b40913902604eee9baad24f8a0464874fad5073a7ca055d323ada9039",
+          "report": {
+            "attempts": 1,
+            "chroma": null,
+            "flattened_alpha": false,
+            "format": "webp",
+            "height": 384,
+            "input_bytes": 101351,
+            "original_height": 384,
+            "original_width": 512,
+            "output_bytes": 192976,
+            "quality": null,
+            "resized": false,
+            "target_bytes": 1048576,
+            "width": 512
+          }
+        }
+      ],
+      "summary": {
+        "measured_trials": 5,
+        "verified_successes": 5,
+        "verified_expected_failures": 0,
+        "measured_success_or_expected_failure_trials": 5,
+        "p50_ms": 5.906,
+        "p95_ms": 9.052,
+        "peak_rss_kib": null
+      }
+    },
+    {
+      "name": "impossible-jpeg",
+      "dimensions": [
+        640,
+        480
+      ],
+      "alpha": false,
+      "format": "jpeg",
+      "budget": 1,
+      "resize": false,
+      "expect_failure": true,
+      "fixture_sha256": "629a87dc99def0374d21029c911beda0ac3c53226ae9ff27761a926a2d6486be",
+      "warmup": {
+        "elapsed_ms": 37.262,
+        "rss_kib": null,
+        "return_code": 1,
+        "outcome": "expected_failure",
+        "reason": "target 1 bytes is infeasible within the search budget; smallest observed 20150 bytes"
+      },
+      "samples": [
+        {
+          "elapsed_ms": 42.852,
+          "rss_kib": null,
+          "return_code": 1,
+          "outcome": "expected_failure",
+          "reason": "target 1 bytes is infeasible within the search budget; smallest observed 20150 bytes"
+        },
+        {
+          "elapsed_ms": 40.683,
+          "rss_kib": null,
+          "return_code": 1,
+          "outcome": "expected_failure",
+          "reason": "target 1 bytes is infeasible within the search budget; smallest observed 20150 bytes"
+        },
+        {
+          "elapsed_ms": 37.852,
+          "rss_kib": null,
+          "return_code": 1,
+          "outcome": "expected_failure",
+          "reason": "target 1 bytes is infeasible within the search budget; smallest observed 20150 bytes"
+        },
+        {
+          "elapsed_ms": 40.661,
+          "rss_kib": null,
+          "return_code": 1,
+          "outcome": "expected_failure",
+          "reason": "target 1 bytes is infeasible within the search budget; smallest observed 20150 bytes"
+        },
+        {
+          "elapsed_ms": 42.329,
+          "rss_kib": null,
+          "return_code": 1,
+          "outcome": "expected_failure",
+          "reason": "target 1 bytes is infeasible within the search budget; smallest observed 20150 bytes"
+        }
+      ],
+      "summary": {
+        "measured_trials": 5,
+        "verified_successes": 0,
+        "verified_expected_failures": 5,
+        "measured_success_or_expected_failure_trials": 5,
+        "p50_ms": 40.683,
+        "p95_ms": 42.852,
+        "peak_rss_kib": null
+      }
+    },
+    {
+      "name": "large-jpeg-resize",
+      "dimensions": [
+        4096,
+        3072
+      ],
+      "alpha": false,
+      "format": "jpeg",
+      "budget": 100000,
+      "resize": true,
+      "expect_failure": false,
+      "fixture_sha256": "96797046b663ac5e8ec210a63ac663a203e5be388f6566769626104f8f6d480a",
+      "warmup": {
+        "elapsed_ms": 8265.499,
+        "rss_kib": null,
+        "return_code": 0,
+        "outcome": "ok",
+        "output_bytes": 98465,
+        "output_sha256": "3c3ba6b18c0e8751d900c86b5c4a727878b050da7517175afaf9e7e5e1b9e0de",
+        "report": {
+          "attempts": 58,
+          "chroma": "Full",
+          "flattened_alpha": false,
+          "format": "jpeg",
+          "height": 1005,
+          "input_bytes": 3280503,
+          "original_height": 3072,
+          "original_width": 4096,
+          "output_bytes": 98465,
+          "quality": 50,
+          "resized": true,
+          "target_bytes": 100000,
+          "width": 1340
+        }
+      },
+      "samples": [
+        {
+          "elapsed_ms": 7468.417,
+          "rss_kib": null,
+          "return_code": 0,
+          "outcome": "ok",
+          "output_bytes": 98465,
+          "output_sha256": "3c3ba6b18c0e8751d900c86b5c4a727878b050da7517175afaf9e7e5e1b9e0de",
+          "report": {
+            "attempts": 58,
+            "chroma": "Full",
+            "flattened_alpha": false,
+            "format": "jpeg",
+            "height": 1005,
+            "input_bytes": 3280503,
+            "original_height": 3072,
+            "original_width": 4096,
+            "output_bytes": 98465,
+            "quality": 50,
+            "resized": true,
+            "target_bytes": 100000,
+            "width": 1340
+          }
+        },
+        {
+          "elapsed_ms": 7323.154,
+          "rss_kib": null,
+          "return_code": 0,
+          "outcome": "ok",
+          "output_bytes": 98465,
+          "output_sha256": "3c3ba6b18c0e8751d900c86b5c4a727878b050da7517175afaf9e7e5e1b9e0de",
+          "report": {
+            "attempts": 58,
+            "chroma": "Full",
+            "flattened_alpha": false,
+            "format": "jpeg",
+            "height": 1005,
+            "input_bytes": 3280503,
+            "original_height": 3072,
+            "original_width": 4096,
+            "output_bytes": 98465,
+            "quality": 50,
+            "resized": true,
+            "target_bytes": 100000,
+            "width": 1340
+          }
+        },
+        {
+          "elapsed_ms": 7430.007,
+          "rss_kib": null,
+          "return_code": 0,
+          "outcome": "ok",
+          "output_bytes": 98465,
+          "output_sha256": "3c3ba6b18c0e8751d900c86b5c4a727878b050da7517175afaf9e7e5e1b9e0de",
+          "report": {
+            "attempts": 58,
+            "chroma": "Full",
+            "flattened_alpha": false,
+            "format": "jpeg",
+            "height": 1005,
+            "input_bytes": 3280503,
+            "original_height": 3072,
+            "original_width": 4096,
+            "output_bytes": 98465,
+            "quality": 50,
+            "resized": true,
+            "target_bytes": 100000,
+            "width": 1340
+          }
+        },
+        {
+          "elapsed_ms": 7393.09,
+          "rss_kib": null,
+          "return_code": 0,
+          "outcome": "ok",
+          "output_bytes": 98465,
+          "output_sha256": "3c3ba6b18c0e8751d900c86b5c4a727878b050da7517175afaf9e7e5e1b9e0de",
+          "report": {
+            "attempts": 58,
+            "chroma": "Full",
+            "flattened_alpha": false,
+            "format": "jpeg",
+            "height": 1005,
+            "input_bytes": 3280503,
+            "original_height": 3072,
+            "original_width": 4096,
+            "output_bytes": 98465,
+            "quality": 50,
+            "resized": true,
+            "target_bytes": 100000,
+            "width": 1340
+          }
+        },
+        {
+          "elapsed_ms": 7226.709,
+          "rss_kib": null,
+          "return_code": 0,
+          "outcome": "ok",
+          "output_bytes": 98465,
+          "output_sha256": "3c3ba6b18c0e8751d900c86b5c4a727878b050da7517175afaf9e7e5e1b9e0de",
+          "report": {
+            "attempts": 58,
+            "chroma": "Full",
+            "flattened_alpha": false,
+            "format": "jpeg",
+            "height": 1005,
+            "input_bytes": 3280503,
+            "original_height": 3072,
+            "original_width": 4096,
+            "output_bytes": 98465,
+            "quality": 50,
+            "resized": true,
+            "target_bytes": 100000,
+            "width": 1340
+          }
+        }
+      ],
+      "summary": {
+        "measured_trials": 5,
+        "verified_successes": 5,
+        "verified_expected_failures": 0,
+        "measured_success_or_expected_failure_trials": 5,
+        "p50_ms": 7393.09,
+        "p95_ms": 7468.417,
+        "peak_rss_kib": null
+      }
+    }
+  ],
+  "verdict": "pass"
+}

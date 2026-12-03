@@ -27,7 +27,7 @@ jobs:
         with:
           python-version: "3.12"
       - name: Install matching WASM binding generator
-        run: cargo install wasm-bindgen-cli --version 0.2.127 --locked
+        run: bash web/scripts/install_ci_tools.sh browser
       - name: Validate adapter format and build static application
         run: |
           cargo fmt --manifest-path web/wasm/Cargo.toml --check

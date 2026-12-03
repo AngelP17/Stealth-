@@ -115,11 +115,8 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - name: Install pinned release tooling
-        run: |
-          cargo install wasm-bindgen-cli --version 0.2.127 --locked
-          cargo install cargo-audit --version 0.22.2 --locked
-          cargo install cargo-cyclonedx --version 0.5.9 --locked
+      - name: Install checksum-pinned release tooling
+        run: bash web/scripts/install_ci_tools.sh evidence
       - name: Check exact native and WASM lockfiles
         shell: bash
         run: |
@@ -140,10 +137,10 @@ jobs:
           set -euo pipefail
           cargo cyclonedx --manifest-path crates/stealth-cli/Cargo.toml --target all --format json
           cargo cyclonedx --manifest-path web/wasm/Cargo.toml --target wasm32-unknown-unknown --format json
-          jq -e '.bomFormat == "CycloneDX"' crates/stealth-cli/bom.json >/dev/null
-          jq -e '.bomFormat == "CycloneDX"' web/wasm/bom.json >/dev/null
-          cp crates/stealth-cli/bom.json beta-evidence/native-cli.cdx.json
-          cp web/wasm/bom.json beta-evidence/wasm.cdx.json
+          jq -e '.bomFormat == "CycloneDX"' crates/stealth-cli/stealth-cli.cdx.json >/dev/null
+          jq -e '.bomFormat == "CycloneDX"' web/wasm/stealth-web.cdx.json >/dev/null
+          cp crates/stealth-cli/stealth-cli.cdx.json beta-evidence/native-cli.cdx.json
+          cp web/wasm/stealth-web.cdx.json beta-evidence/wasm.cdx.json
           git diff --exit-code -- Cargo.lock web/wasm/Cargo.lock
       - uses: actions/upload-artifact@v4
         if: always()
