@@ -17,7 +17,7 @@ This checklist is an owner-controlled gate, not a statement that the audit has p
   Review unexpected binaries, archives, personal information, credential-bearing config and commit author email metadata. Review historical PR/issue text, comments, attachments, Actions logs, artifacts and existing release assets separately. Scanner success alone does not establish safety. Do not publish scan reports containing secrets. Revoke exposed credentials before any cleanup; rewriting history alone is insufficient.
 - [ ] Verify GitHub Actions settings: read-only default token, no write tokens or secrets for fork PRs, approval required for outside contributors, no untrusted self-hosted runner use. Review installed apps, deployment integrations, environment secrets and branch protection. Pin external actions to reviewed immutable commit SHAs as a supply-chain hardening measure.
 - [ ] Review all remaining branches, including the beta release candidate and open PRs, for private content. Keep experimental lossy WebP separate from the integrated beta.
-- [ ] Review the proposed MIT license and this change on main before publishing. Confirm existing releases and artifacts are appropriate for public access.
+- [ ] Review the proposed MIT license and this change on main before publishing. Confirm existing releases and artifacts are appropriate for public access. A preliminary review found non-GitHub-noreply commit identity metadata; obtain consent or sanitize as needed before disclosure. Future release archives include the project MIT notice; third-party notices still require review.
 
 ## Once public
 

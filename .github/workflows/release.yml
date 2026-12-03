@@ -54,6 +54,9 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: actions/download-artifact@v4
         with:
           pattern: stealth-*
@@ -69,7 +72,8 @@ jobs:
             if [[ "$target" == *windows* ]]; then binary=stealth.exe; fi
             test -s "$dir/$binary"
             if [[ "$binary" == stealth ]]; then chmod +x "$dir/$binary"; fi
-            (cd "$dir" && zip -q "../../dist/stealth-$target.zip" "$binary")
+            cp LICENSE "$dir/LICENSE"
+            (cd "$dir" && zip -q "../../dist/stealth-$target.zip" "$binary" LICENSE)
             unzip -t "dist/stealth-$target.zip"
           done
           (cd dist && sha256sum *.zip > SHA256SUMS && sha256sum -c SHA256SUMS)
@@ -175,6 +179,7 @@ jobs:
         run: |
           set -euo pipefail
           test -s static-preview/index.html
+          cp LICENSE static-preview/LICENSE
           (cd static-preview && zip -qr ../dist/stealth-web-preview.zip .)
           unzip -t dist/stealth-web-preview.zip
           (cd beta-evidence && zip -q ../dist/stealth-beta-evidence.zip *.json)
