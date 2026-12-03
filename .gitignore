@@ -4,3 +4,13 @@
 /fuzz/corpus/
 /compressed/
 *.tmp
+
+# Local credentials and private test inputs
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+/private-fixtures/

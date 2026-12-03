@@ -1,6 +1,6 @@
 # Contributing to Stealth
 
-Stealth is currently private and does not yet have an open-source license. This guide applies to authorized collaborators; the owner must approve licensing and visibility before inviting the public.
+Contributions are welcome once the repository is public. By submitting a contribution, you agree to license your original contribution under the project's [MIT License](LICENSE). Only submit material you have permission to share.
 
 ## Start here
 

@@ -1,13 +1,13 @@
 # Stealth beta readiness
 
-The beta is a pre-release for authorized collaborators. Do not change repository visibility or distribute a private build outside the authorized group. The existing native v0.1.0 release remains historical.
+The beta is an experimental pre-release. Repository visibility and public distribution are separate owner decisions; see [public readiness](PUBLIC-READINESS.md). The existing native v0.1.0 release remains historical.
 
 ## Gates
 
 1. Build and test the exact candidate revision on Linux x64, macOS ARM64, and Windows x64. Record archived binaries, SHA256SUMS, and workflow evidence.
 2. Build the locked WASM adapter. Run the Chromium, Firefox, and WebKit desktop/mobile viewport jobs on the same revision, including real downloads, mixed-batch reporting, and failure cases.
 3. Verify the strict byte ceiling, actual decoding, report consistency, and explicit unreachable failures. Any new lossy codec mode must be opt-in and must preserve lossless defaults. Do not claim new codec support or performance changes until its exact revision has evidence.
-4. Publish only the beta assets that correspond to the verified revision. A private beta does not imply a public license, public deployment, signed binaries, or a stable release.
+4. Publish only the beta assets that correspond to the verified revision. A beta does not imply public deployment, signed binaries, or a stable release.
 5. Keep physical-device testing open as a beta limitation. A simulated mobile viewport does not count as passing on Android Chrome or iOS Safari.
 
 ## Physical device contributions
@@ -21,4 +21,4 @@ Test on your actual phone or tablet, using the exact beta preview or the matchin
 
 ## Before a public launch
 
-Choose a license with the owner, check dependency and fixture terms, audit history for private material, generate a current software bill of materials and signed provenance where supported, and review hosting/distribution access. Keep any performance claims tied to reproducible data, hardware and codec settings.
+Complete the owner-approved [public readiness checklist](PUBLIC-READINESS.md), check dependency and fixture terms, generate a current software bill of materials and signed provenance where supported, and review hosting/distribution access. Keep any performance claims tied to reproducible data, hardware and codec settings.

@@ -27,6 +27,8 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: ${{ matrix.target }}
@@ -90,6 +92,8 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: wasm32-unknown-unknown
@@ -179,16 +183,17 @@ jobs:
             --arg run "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" \
             '{commit: $commit, ref: $ref, workflow_run: $run, signed_attestation: false}' > dist/BUILD-EVIDENCE.json
           (cd dist && sha256sum *.zip BUILD-EVIDENCE.json > SHA256SUMS && sha256sum -c SHA256SUMS)
-      - name: Publish private release
+      - name: Create release
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
           set -euo pipefail
-          # Release only in the private repository; never change its visibility.
-          test "$(gh api "repos/$GH_REPO" --jq .private)" = true
+          # Preserve the original private-only one-time release path. Public releases
+          # require explicit tags and are created as drafts for owner review.
           if [[ "$GITHUB_REF" == refs/heads/main ]]; then
+            test "$(gh api "repos/$GH_REPO" --jq .private)" = true
             # This one-time, explicit release request is triggered only by its notes file.
             tag=v0.1.0
             grep -Fx 'version = "0.1.0"' Cargo.toml
