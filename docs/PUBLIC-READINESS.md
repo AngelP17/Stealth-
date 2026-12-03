@@ -19,6 +19,10 @@ This checklist is an owner-controlled gate, not a statement that the audit has p
 - [ ] Review all remaining branches, including the beta release candidate and open PRs, for private content. Keep experimental lossy WebP separate from the integrated beta.
 - [ ] Review the proposed MIT license and this change on main before publishing. Confirm existing releases and artifacts are appropriate for public access. A preliminary review found non-GitHub-noreply commit identity metadata; obtain consent or sanitize as needed before disclosure. Future release archives include the project MIT notice; third-party notices still require review.
 
+## Public transition status
+
+The owner changed visibility on 2026-12-03 before the audit was complete. Treat unchecked items above as post-publication remediation; do not assume exposure can be reversed by changing visibility again. A preliminary pattern screen found no common credential matches in the 58 files on main at 15fdab01; this was not a full history or artifact scan.
+
 ## Once public
 
 Use standard hosted Linux/macOS/Windows runners; review separate storage and other service costs. Require CI checks on main and rerun the integrated native/browser matrix on the exact candidate revision. Do not grant external contributors deployment authorization just to run tests. Enable private vulnerability reporting where available.
@@ -30,4 +34,4 @@ Use standard hosted Linux/macOS/Windows runners; review separate storage and oth
 - [ ] Complete the gates in [BETA.md](BETA.md). Record actual device results separately from browser emulation.
 - [ ] Verify archive hashes, evidence and candidate tag; explicitly review and publish the draft release. No automatic public deployment is configured by this change.
 
-The existing historical main-branch v0.1.0 release path remains private-only; explicit version tags create draft releases, including beta tags gated on native and browser evidence.
+The retired v0.1.0 main-branch release trigger is removed. Explicit version tags create draft releases, including beta tags gated on native and browser evidence. Rust CI runs on pull requests and pushes to main, not both on every feature-branch commit; superseded pull request workflow runs are cancelled.
