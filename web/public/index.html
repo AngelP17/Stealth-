@@ -38,7 +38,7 @@
         <div class="target"><input id="size" type="number" min="1" max="16000" step="1" value="200" required><select id="unit" aria-label="Size unit"><option value="1000">KB</option><option value="1024">KiB</option></select></div>
         <div class="presets" aria-label="Quick sizes"><button class="secondary preset" data-size="100">100 KB</button><button class="secondary preset" data-size="200">200 KB</button><button class="secondary preset" data-size="500">500 KB</button></div>
         <label for="format">Output format</label>
-        <select id="format"><option value="jpeg">JPEG · adjustable quality</option><option value="png">PNG · lossless encoding</option><option value="webp">WebP · lossless, 8-bit</option></select>
+        <select id="format"><option value="jpeg">JPEG · adjustable quality</option><option value="png">PNG · lossless encoding</option><option value="png-palette">PNG · lossy palette, up to 128 colors</option><option value="webp">WebP · lossless, 8-bit</option></select>
         <div id="quality-field"><label for="quality">Minimum JPEG quality <output id="quality-value">40</output></label><input id="quality" type="range" min="1" max="95" value="40"></div>
         <label class="check"><input id="resize" type="checkbox"> Allow downscaling to meet the target</label>
         <label class="check" id="alpha-field"><input id="alpha" type="checkbox"> Flatten transparency onto white (JPEG)</label>
