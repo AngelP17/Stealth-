@@ -20,6 +20,8 @@ pub const MAX_PIXELS: u64 = 16_000_000;
 pub const MAX_DIMENSION: u32 = 8192;
 const MAX_DECODE_BYTES: u64 = 128 * 1024 * 1024;
 const MAX_RESIZE_STEPS: u8 = 8;
+// The experimental VP8 backend allocates analysis buffers in addition to RGBA.
+const MAX_LOSSY_WEBP_PIXELS: u64 = 4_000_000;
 const PROBES_PER_STAGE: usize = 8;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
@@ -57,6 +59,8 @@ pub struct Options {
     pub flatten_alpha: bool,
     /// Opt in to indexed PNG with this maximum number of palette entries.
     pub palette_colors: Option<u16>,
+    /// Opt in to quality-controlled VP8 encoding; WebP remains lossless by default.
+    pub lossy_webp: bool,
 }
 
 impl Options {
@@ -70,6 +74,7 @@ impl Options {
             min_short_edge: 128,
             flatten_alpha: false,
             palette_colors: None,
+            lossy_webp: false,
         }
     }
 
@@ -91,6 +96,9 @@ impl Options {
             return Err(Error::InvalidOptions(
                 "palette color limit must be 2..=256 and requires PNG output",
             ));
+        }
+        if self.lossy_webp && self.format != Format::Webp {
+            return Err(Error::InvalidOptions("lossy WebP requires WebP output"));
         }
         if self.min_short_edge == 0 || self.min_short_edge > MAX_DIMENSION {
             return Err(Error::InvalidOptions("invalid minimum short edge"));
@@ -124,6 +132,10 @@ pub enum Error {
     Jpeg(String),
     #[error("indexed PNG encoder error: {0}")]
     IndexedPng(#[from] png::EncodingError),
+    #[error("lossy WebP requires an encoding frame of at most {MAX_LOSSY_WEBP_PIXELS} pixels; enable resizing or choose lossless WebP")]
+    LossyWebpTooLarge,
+    #[error("lossy WebP encoder error: {0}")]
+    LossyWebp(String),
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -143,6 +155,8 @@ pub struct Report {
     pub flattened_alpha: bool,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub palette_color_limit: Option<u16>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub webp_lossy: Option<bool>,
 }
 
 #[derive(Debug)]
@@ -272,6 +286,33 @@ impl Codec for IndexedPng {
             None => Cow::Owned(image.to_rgba8()),
         };
         Ok(palette::encode(&rgba, usize::from(self.0))?)
+    }
+}
+
+struct LossyWebp;
+
+impl Codec for LossyWebp {
+    fn lossy(&self) -> bool {
+        true
+    }
+
+    fn encode(&self, image: &DynamicImage, quality: u8, _: Chroma) -> Result<Vec<u8>, Error> {
+        let rgba = match image.as_rgba8() {
+            Some(rgba) => Cow::Borrowed(rgba),
+            None => Cow::Owned(image.to_rgba8()),
+        };
+        let config = webp_rust::LossyEncodingConfig {
+            quality: f32::from(quality),
+            method: 2,
+            ..webp_rust::LossyEncodingConfig::default()
+        };
+        webp_rust::encoder::encode_lossy_rgba_to_webp_with_config(
+            rgba.width() as usize,
+            rgba.height() as usize,
+            rgba.as_raw(),
+            &config,
+        )
+        .map_err(|error| Error::LossyWebp(error.to_string()))
     }
 }
 
@@ -443,13 +484,24 @@ pub fn compress(input: &[u8], options: Options) -> Result<Encoded, Error> {
         Format::Png => original,
     };
     let indexed = options.palette_colors.map(IndexedPng);
-    let codec: &dyn Codec = match &indexed {
-        Some(codec) => codec,
-        None => &options.format,
+    let codec: &dyn Codec = match (&indexed, options.lossy_webp) {
+        (Some(codec), _) => codec,
+        (None, true) => &LossyWebp,
+        (None, false) => &options.format,
     };
     let mut dimensions = (original_width, original_height);
     let mut stats = Stats::new();
     for step in 0..=MAX_RESIZE_STEPS {
+        if options.lossy_webp
+            && u64::from(dimensions.0) * u64::from(dimensions.1) > MAX_LOSSY_WEBP_PIXELS
+        {
+            if !options.allow_resize {
+                return Err(Error::LossyWebpTooLarge);
+            }
+            dimensions = next_dimensions(dimensions.0, dimensions.1, options.min_short_edge)
+                .ok_or(Error::LossyWebpTooLarge)?;
+            continue;
+        }
         let resized = step > 0;
         let reduced;
         let frame = if resized {
@@ -478,12 +530,13 @@ pub fn compress(input: &[u8], options: Options) -> Result<Encoded, Error> {
                     width: dimensions.0,
                     height: dimensions.1,
                     format: options.format,
-                    quality: options.format.lossy().then_some(candidate.quality),
+                    quality: codec.lossy().then_some(candidate.quality),
                     chroma: options.format.lossy().then_some(candidate.chroma),
                     attempts: stats.attempts,
                     resized,
                     flattened_alpha,
                     palette_color_limit: options.palette_colors,
+                    webp_lossy: options.lossy_webp.then_some(true),
                 };
                 return Ok(Encoded {
                     bytes: candidate.bytes,
@@ -498,6 +551,9 @@ pub fn compress(input: &[u8], options: Options) -> Result<Encoded, Error> {
             Some(next) => dimensions = next,
             None => break,
         }
+    }
+    if stats.attempts == 0 {
+        return Err(Error::LossyWebpTooLarge);
     }
     Err(Error::TargetUnreachable {
         target_bytes: options.target_bytes,
