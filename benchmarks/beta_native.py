@@ -126,6 +126,7 @@ def main():
     parser.add_argument("--output", required=True, type=Path)
     parser.add_argument("--repeats", type=int, default=10)
     parser.add_argument("--timeout", type=int, default=30, help="Per invocation, in seconds")
+    parser.add_argument("--gnu-time", type=Path, help="Path to GNU Time on Linux (default: /usr/bin/time when available)")
     parser.add_argument("--include-large", action="store_true", help="Include 4096×3072 RGB stress")
     args = parser.parse_args()
     binary = args.binary.resolve()
@@ -135,10 +136,13 @@ def main():
         parser.error("benchmark binary does not exist")
     version = subprocess.run([str(binary), "--version"], timeout=args.timeout, capture_output=True, text=True, check=True)
     gnu_time = None
-    if platform.system() == "Linux" and Path("/usr/bin/time").is_file():
-        timer = subprocess.run(["/usr/bin/time", "--version"], timeout=5, check=False, capture_output=True, text=True)
+    timer_path = (args.gnu_time or Path("/usr/bin/time")).resolve()
+    if platform.system() == "Linux" and timer_path.is_file():
+        timer = subprocess.run([str(timer_path), "--version"], timeout=5, check=False, capture_output=True, text=True)
         if "GNU" in (timer.stdout + timer.stderr):
-            gnu_time = "/usr/bin/time"
+            gnu_time = str(timer_path)
+    if args.gnu_time and not gnu_time:
+        parser.error("--gnu-time must point to GNU Time on Linux")
     cases = [
         ("jpeg-default", 640, 480, False, "jpeg", 150_000, False, False),
         ("png-lossless", 512, 384, True, "png", 1_048_576, False, False),
