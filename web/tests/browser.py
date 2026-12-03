@@ -59,6 +59,14 @@ def run(page, name, layout):
     page.on("request", lambda request: requests.append((request.method, request.url)))
     page.on("pageerror", lambda error: errors.append(str(error)))
     page.goto(URL)
+    skip = page.get_by_role("link", name="Skip to main content")
+    skip.focus()
+    skip.press("Enter")
+    expect(page.get_by_role("main")).to_be_focused()
+    files = page.get_by_label("Browse files")
+    expect(files).to_have_accessible_description("JPEG, PNG, WebP · 32 MiB per file · 20 files maximum")
+    expect(page.get_by_role("status").first).to_have_text("Choose images to begin.")
+    expect(page.get_by_role("slider", name="Minimum JPEG quality", exact=True)).to_have_value("40")
     expect(page.locator("#start")).to_be_disabled()
     choose(page, ("valid.png", png()), ("broken.png", b"invalid image"))
     page.locator("#size").fill("10")
@@ -66,8 +74,12 @@ def run(page, name, layout):
     page.evaluate("document.getElementById('start').click();document.getElementById('cancel').click()")
     expect(page.locator("#status")).to_contain_text("Cancelled")
     expect(page.locator("#results article")).to_have_count(0)
-    page.locator("#start").click()
+    start = page.get_by_role("button", name="Compress images")
+    start.focus()
+    start.press("Enter")
     expect(page.locator("#status")).to_have_text("1 of 2 compressed successfully.", timeout=90000)
+    expect(start).to_be_focused()
+    expect(page.get_by_role("link", name="Download", exact=True)).to_have_accessible_description("valid.png")
     expect(page.locator("[data-state=ok]")).to_have_count(1)
     expect(page.locator("[data-state=error]")).to_have_count(1)
     output = capture_download(page)
@@ -129,13 +141,17 @@ def run(page, name, layout):
     page.locator("#start").click()
     expect(page.locator("#status")).to_have_text("0 of 1 compressed successfully.", timeout=90000)
     expect(page.locator("[data-state=error]")).to_contain_text("infeasible")
-    page.locator("#clear").click()
+    clear = page.get_by_role("button", name="Clear selection")
+    clear.focus()
+    clear.press("Enter")
+    expect(files).to_be_focused()
     expect(page.locator("#start")).to_be_disabled()
     expect(page.locator("#results article")).to_have_count(0)
     assert not errors, errors
     assert all(method == "GET" and (url.startswith(URL) or url.startswith("blob:")) for method, url in requests), requests
     assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth"), "Horizontal overflow"
     return {"requests": len(requests), "external_requests": 0, "page_errors": len(errors),
+            "keyboard_flow": "pass",
             "webp_download_path": "zip_fallback" if name == "firefox" else "direct"}
 
 
