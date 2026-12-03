@@ -13,6 +13,8 @@ use std::collections::BTreeSet;
 use std::io::Cursor;
 use thiserror::Error;
 
+mod palette;
+
 pub const MAX_INPUT_BYTES: usize = 32 * 1024 * 1024;
 pub const MAX_PIXELS: u64 = 16_000_000;
 pub const MAX_DIMENSION: u32 = 8192;
@@ -53,6 +55,8 @@ pub struct Options {
     pub allow_resize: bool,
     pub min_short_edge: u32,
     pub flatten_alpha: bool,
+    /// Opt in to indexed PNG with this maximum number of palette entries.
+    pub palette_colors: Option<u16>,
 }
 
 impl Options {
@@ -65,6 +69,7 @@ impl Options {
             allow_resize: false,
             min_short_edge: 128,
             flatten_alpha: false,
+            palette_colors: None,
         }
     }
 
@@ -77,6 +82,14 @@ impl Options {
         if self.min_quality == 0 || self.max_quality > 100 || self.min_quality > self.max_quality {
             return Err(Error::InvalidOptions(
                 "quality range must be within 1..=100",
+            ));
+        }
+        if self
+            .palette_colors
+            .is_some_and(|colors| self.format != Format::Png || !(2..=256).contains(&colors))
+        {
+            return Err(Error::InvalidOptions(
+                "palette color limit must be 2..=256 and requires PNG output",
             ));
         }
         if self.min_short_edge == 0 || self.min_short_edge > MAX_DIMENSION {
@@ -109,6 +122,8 @@ pub enum Error {
     Image(#[from] image::ImageError),
     #[error("JPEG encoder error: {0}")]
     Jpeg(String),
+    #[error("indexed PNG encoder error: {0}")]
+    IndexedPng(#[from] png::EncodingError),
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -126,6 +141,8 @@ pub struct Report {
     pub attempts: usize,
     pub resized: bool,
     pub flattened_alpha: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub palette_color_limit: Option<u16>,
 }
 
 #[derive(Debug)]
@@ -241,6 +258,23 @@ impl Codec for Format {
     }
 }
 
+struct IndexedPng(u16);
+
+impl Codec for IndexedPng {
+    fn lossy(&self) -> bool {
+        // Palette colors are controlled by an explicit cap rather than a quality scale.
+        false
+    }
+
+    fn encode(&self, image: &DynamicImage, _: u8, _: Chroma) -> Result<Vec<u8>, Error> {
+        let rgba = match image.as_rgba8() {
+            Some(rgba) => Cow::Borrowed(rgba),
+            None => Cow::Owned(image.to_rgba8()),
+        };
+        Ok(palette::encode(&rgba, usize::from(self.0))?)
+    }
+}
+
 #[derive(Debug)]
 struct Candidate {
     bytes: Vec<u8>,
@@ -265,7 +299,7 @@ impl Stats {
 }
 
 fn probe(
-    codec: &impl Codec,
+    codec: &dyn Codec,
     image: &DynamicImage,
     options: Options,
     chroma: Chroma,
@@ -291,7 +325,7 @@ fn probe(
 /// This is a bounded heuristic: arbitrary non-monotonic curves cannot be optimized exactly
 /// without exhaustive search. The byte ceiling is exact regardless of search quality.
 fn search_stage(
-    codec: &impl Codec,
+    codec: &dyn Codec,
     image: &DynamicImage,
     options: Options,
     chroma: Chroma,
@@ -403,7 +437,15 @@ pub fn compress(input: &[u8], options: Options) -> Result<Encoded, Error> {
     let original = match options.format {
         Format::Jpeg => DynamicImage::ImageRgb8(original.into_rgb8()),
         Format::Webp => DynamicImage::ImageRgba8(original.into_rgba8()),
+        Format::Png if options.palette_colors.is_some() => {
+            DynamicImage::ImageRgba8(original.into_rgba8())
+        }
         Format::Png => original,
+    };
+    let indexed = options.palette_colors.map(IndexedPng);
+    let codec: &dyn Codec = match &indexed {
+        Some(codec) => codec,
+        None => &options.format,
     };
     let mut dimensions = (original_width, original_height);
     let mut stats = Stats::new();
@@ -426,9 +468,7 @@ pub fn compress(input: &[u8], options: Options) -> Result<Encoded, Error> {
             &[Chroma::Full]
         };
         for &chroma in chromas {
-            if let Some(candidate) =
-                search_stage(&options.format, frame, options, chroma, &mut stats)?
-            {
+            if let Some(candidate) = search_stage(codec, frame, options, chroma, &mut stats)? {
                 let report = Report {
                     input_bytes: input.len(),
                     output_bytes: candidate.bytes.len(),
@@ -443,6 +483,7 @@ pub fn compress(input: &[u8], options: Options) -> Result<Encoded, Error> {
                     attempts: stats.attempts,
                     resized,
                     flattened_alpha,
+                    palette_color_limit: options.palette_colors,
                 };
                 return Ok(Encoded {
                     bytes: candidate.bytes,

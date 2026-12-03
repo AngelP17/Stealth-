@@ -35,9 +35,10 @@ pub fn compress_image(
     allow_resize: bool,
     flatten_alpha: bool,
 ) -> Result<BrowserResult, JsValue> {
+    let palette_colors = (format == "png-palette").then_some(128);
     let format = match format {
         "jpeg" => Format::Jpeg,
-        "png" => Format::Png,
+        "png" | "png-palette" => Format::Png,
         "webp" => Format::Webp,
         _ => return Err(JsValue::from_str("Unsupported output format")),
     };
@@ -45,6 +46,7 @@ pub fn compress_image(
     options.min_quality = min_quality;
     options.allow_resize = allow_resize;
     options.flatten_alpha = flatten_alpha;
+    options.palette_colors = palette_colors;
     let encoded =
         compress(input, options).map_err(|error| JsValue::from_str(&error.to_string()))?;
     let report_json = serde_json::to_string(&encoded.report)

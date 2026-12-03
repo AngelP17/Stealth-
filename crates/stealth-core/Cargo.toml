@@ -10,10 +10,10 @@ image.workspace = true
 jpeg-encoder.workspace = true
 serde.workspace = true
 thiserror.workspace = true
+png = "0.18"
 
 [dev-dependencies]
 proptest = "1"
-png = "0.18"
 
 [[bench]]
 name = "compression"
