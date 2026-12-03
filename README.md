@@ -42,6 +42,6 @@ Not a global optimizer; narrow feasible quality ranges may be missed. No ICC col
 
 Private development repository. No public license has been selected; do not redistribute without permission.
 
-## Browser preview (Phase 2)
+## Browser and beta status
 
-The independent [web workspace](web/README.md) uses the same engine through WebAssembly in a dedicated worker. Build and browser validation are separate from the native v0.1.0 release. No public deployment is configured.
+The independent [web workspace](web/README.md) uses the same engine through WebAssembly in a dedicated worker. Build and browser validation are separate from the native v0.1.0 release. Chromium, Firefox and WebKit desktop/mobile viewport jobs passed on the tested revision; physical-device testing is still open. See [beta gates and test instructions](docs/BETA.md). No public deployment is configured.
