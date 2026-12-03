@@ -128,6 +128,7 @@ def run(page, name, layout):
     expect(page.locator("#status")).to_have_text("1 of 1 compressed successfully.", timeout=90000)
     preview = page.locator("#results img")
     expect(preview).to_be_visible()
+    preview.scroll_into_view_if_needed()
     assert preview.evaluate("image => image.decode().then(() => image.naturalWidth)") == 128
     link = page.get_by_role("link", name="Download", exact=True)
     assert link.get_attribute("download").endswith(".png")
