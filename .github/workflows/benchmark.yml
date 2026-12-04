@@ -1,7 +1,7 @@
 name: Photo and memory benchmarks
 on:
   pull_request:
-    paths: ["crates/**", "Cargo.toml", "Cargo.lock", "scripts/benchmark.py", "scripts/compare_codecs.py", "scripts/measure_peak_rss.py", ".github/workflows/benchmark.yml"]
+    paths: ["crates/**", "Cargo.toml", "Cargo.lock", "scripts/benchmark.py", "scripts/compare_codecs.py", "scripts/test_compare_codecs.py", "scripts/measure_peak_rss.py", ".github/workflows/benchmark.yml"]
   schedule:
     - cron: "43 7 * * *"
   workflow_dispatch:
@@ -76,6 +76,8 @@ jobs:
           sudo apt-get install -y time pngquant webp nasm pkg-config libpng-dev zlib1g-dev
           python -m pip install Pillow==11.3.0 scikit-image==0.25.2
           cargo install oxipng --version 9.1.5 --locked
+      - name: Validate complete-search benchmark accounting
+        run: python -m unittest discover -s scripts -p test_compare_codecs.py
       - name: Build pinned mozjpeg 4.1.5
         run: |
           set -euo pipefail
@@ -85,7 +87,7 @@ jobs:
           cmake_bin="$RUNNER_TEMP/mozjpeg-tools/bin/cmake"
           "$cmake_bin" --version
           git clone --depth 1 --branch v4.1.5 https://github.com/mozilla/mozjpeg.git "$RUNNER_TEMP/mozjpeg"
-          "$cmake_bin" -S "$RUNNER_TEMP/mozjpeg" -B "$RUNNER_TEMP/mozjpeg/build" -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX="$RUNNER_TEMP/mozjpeg/install" -DENABLE_STATIC=0 -DENABLE_SHARED=1 -DPNG_SUPPORTED=1
+          "$cmake_bin" -S "$RUNNER_TEMP/mozjpeg" -B "$RUNNER_TEMP/mozjpeg/build" -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_LIBDIR=lib -DCMAKE_INSTALL_PREFIX="$RUNNER_TEMP/mozjpeg/install" -DENABLE_STATIC=0 -DENABLE_SHARED=1 -DPNG_SUPPORTED=1
           "$cmake_bin" --build "$RUNNER_TEMP/mozjpeg/build" --parallel
           "$cmake_bin" --install "$RUNNER_TEMP/mozjpeg/build"
       - name: Measure peak RSS and codec comparisons

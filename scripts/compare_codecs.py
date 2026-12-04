@@ -36,11 +36,14 @@ def sha256_file(path):
     return digest.hexdigest()
 
 
-def version_text(command):
-    run = subprocess.run(command, check=False, capture_output=True, text=True, timeout=30)
+def version_text(command, env=None):
+    run = subprocess.run(
+        command, check=False, capture_output=True, text=True, timeout=30,
+        env={**os.environ, **(env or {}), "LC_ALL": "C"},
+    )
     text = (run.stdout or run.stderr).strip()
-    if run.returncode != 0 and not text:
-        raise SystemExit(f"version probe failed: {command}")
+    if run.returncode != 0 or not text:
+        raise SystemExit(f"version probe failed: {command}: {text}")
     return text.splitlines()[0]
 
 
@@ -136,14 +139,14 @@ def main():
         "oxipng": version_text([args.oxipng, "--version"]),
         "pngquant": version_text([args.pngquant, "--version"]),
         "cwebp": version_text([args.cwebp, "-version"]),
-        "mozjpeg": version_text([args.mozjpeg, "-version"]),
+        "mozjpeg": version_text([args.mozjpeg, "-version"], {"LD_LIBRARY_PATH": args.mozjpeg_lib}),
     }
     from skimage import data
     import skimage
     names = ("astronaut", "chelsea", "coffee", "rocket")
     rows = []
     metadata = {
-        "schema": "stealth-codec-compare-v1",
+        "schema": "stealth-codec-compare-v2",
         "revision": args.revision,
         "repeats": args.repeats,
         "qualities": list(QUALITIES),
@@ -170,6 +173,12 @@ def main():
             "stealth_lossy_webp": "--lossy-webp, same byte ceilings, default quality range 40..=95",
         },
         "inputs": {},
+        "measurement": {
+            "elapsed_ms": "wall-clock milliseconds for the full invocation or serial budget search, including process startup and writing output; excludes fixture preparation and output quality analysis",
+            "peak_rss_kib": "largest GNU time %M in KiB among the measured encoder invocations; not combined harness memory",
+            "attempts": "encoder process count, including candidates over budget; Stealth-internal attempts are not enumerated",
+            "warmup": "one separate untabulated full trial for every tool, input, and setting; no candidates reused",
+        },
         "boundary": "scikit-image sample images only. SSIM and PSNR use decoded RGB. Equal pixels are required for the default lossless PNG and WebP rows. Experimental lossy WebP that the decoder rejects is recorded as undecodable and is not a quality score. This is not a general quality ranking.",
     }
     with tempfile.TemporaryDirectory(prefix="stealth-compare-") as directory:
@@ -185,14 +194,19 @@ def main():
                 "pixel_sha256": hashlib.sha256(reference.tobytes()).hexdigest(),
                 "dimensions": list(reference.shape),
                 "png_bytes": source.stat().st_size,
+                "ppm_sha256": sha256_file(ppm),
+                "ppm_bytes": ppm.stat().st_size,
             }
             generous = max(source.stat().st_size * 2, 2_000_000)
 
-            def add_row(case, tool, fmt, target, iteration, status, elapsed, rss, metrics):
+            def add_row(case, tool, fmt, target, iteration, status, elapsed, rss, metrics,
+                        attempts=1, input_bytes=None):
                 rows.append({
                     "case": case, "tool": tool, "format": fmt, "target": target,
                     "iteration": iteration, "status": status, "elapsed_ms": elapsed,
-                    "peak_rss_kib": rss, "source_bytes": source.stat().st_size, **metrics,
+                    "peak_rss_kib": rss, "attempts": attempts,
+                    "source_bytes": source.stat().st_size if input_bytes is None else input_bytes,
+                    **metrics,
                 })
 
             def run_tool(case, tool, fmt, target, command, env, expect_equal):
@@ -264,54 +278,58 @@ def main():
                 {}, True,
             )
 
-            jpeg_cache = {}
-            webp_cache = {}
+            def run_budget_tool(tool, fmt, target, candidates, command, env, input_bytes):
+                for iteration in range(args.repeats + 1):
+                    with tempfile.TemporaryDirectory(dir=work) as directory:
+                        dest = Path(directory) / f"out.{fmt}"
+                        selected, elapsed, rss, attempts = budget_search(
+                            candidates, command, env, dest, target,
+                        )
+                        metrics = {}
+                        status = "unreachable"
+                        if selected is not None:
+                            metrics = quality_metrics(reference, dest)
+                            metrics.update(selected)
+                            status = "ok"
+                        if iteration:
+                            add_row(name, tool, fmt, target, iteration, status, elapsed, rss,
+                                    metrics, attempts=attempts, input_bytes=input_bytes)
+
             for target in JPEG_TARGETS:
                 run_tool(
                     name, "stealth", "jpeg", target,
                     lambda trial, target=target: stealth(stealth_bin, source, trial, target, "jpeg", []),
                     {}, False,
                 )
-                choice = mozjpeg_choice(jpeg_cache, args.mozjpeg, args.mozjpeg_lib, ppm, target)
-                for iteration in range(1, args.repeats + 1):
-                    sample, quality, payload, elapsed, rss = time_mozjpeg(
-                        args.mozjpeg, args.mozjpeg_lib, ppm, choice,
-                    )
-                    metrics = {}
-                    status = "unreachable"
-                    if payload is not None:
-                        dest = work / f"{name}-mozjpeg-{target}-{iteration}.jpg"
-                        dest.write_bytes(payload)
-                        metrics = quality_metrics(reference, dest)
-                        metrics["quality"] = quality
-                        metrics["sample"] = sample
-                        status = "ok"
-                        dest.unlink()
-                    add_row(name, "mozjpeg", "jpeg", target, iteration, status, elapsed, rss, metrics)
+                run_budget_tool(
+                    "mozjpeg", "jpeg", target,
+                    [{"sample": sample, "quality": quality}
+                     for sample in ("1x1", "2x2") for quality in QUALITIES],
+                    lambda candidate, dest: [
+                        args.mozjpeg, "-quality", str(candidate["quality"]), "-sample", candidate["sample"],
+                        "-optimize", "-outfile", str(dest), str(ppm),
+                    ],
+                    {"LD_LIBRARY_PATH": args.mozjpeg_lib}, ppm.stat().st_size,
+                )
             for target in LOSSY_WEBP_TARGETS:
                 run_tool(
                     name, "stealth-lossy-webp", "webp", target,
                     lambda trial, target=target: stealth(stealth_bin, source, trial, target, "webp", ["--lossy-webp"]),
                     {}, False,
                 )
-                choice = cwebp_choice(webp_cache, args.cwebp, source, target)
-                for iteration in range(1, args.repeats + 1):
-                    quality, payload, elapsed, rss = time_cwebp(args.cwebp, source, choice)
-                    metrics = {}
-                    status = "unreachable"
-                    if payload is not None:
-                        dest = work / f"{name}-cwebp-{target}-{iteration}.webp"
-                        dest.write_bytes(payload)
-                        metrics = quality_metrics(reference, dest)
-                        metrics["quality"] = quality
-                        status = "ok"
-                        dest.unlink()
-                    add_row(name, "cwebp", "webp", target, iteration, status, elapsed, rss, metrics)
+                run_budget_tool(
+                    "cwebp", "webp", target, [{"quality": quality} for quality in QUALITIES],
+                    lambda candidate, dest: [
+                        args.cwebp, "-q", str(candidate["quality"]), "-m", "4", "-quiet",
+                        str(source), "-o", str(dest),
+                    ],
+                    {}, source.stat().st_size,
+                )
 
     args.output.mkdir(parents=True)
     (args.output / "metadata.json").write_text(json.dumps(metadata, indent=2) + "\n", encoding="utf-8")
     keys = ["case", "tool", "format", "target", "iteration", "status", "elapsed_ms", "peak_rss_kib",
-            "source_bytes", "bytes", "width", "height", "ssim", "psnr_db", "pixel_equal", "sha256",
+            "attempts", "source_bytes", "bytes", "width", "height", "ssim", "psnr_db", "pixel_equal", "sha256",
             "quality", "sample", "decode_error"]
     with (args.output / "samples.csv").open("w", newline="", encoding="utf-8") as handle:
         writer = csv.DictWriter(handle, fieldnames=keys, extrasaction="ignore")
@@ -332,6 +350,7 @@ def main():
             trials=len(group),
             median_ms=statistics.median(row["elapsed_ms"] for row in group),
             max_rss_kib=max(row["peak_rss_kib"] for row in group),
+            median_attempts=statistics.median(row["attempts"] for row in group),
         )
         if successes:
             item["median_bytes"] = statistics.median(row["bytes"] for row in successes)
@@ -351,89 +370,21 @@ def _cwebp_write(cwebp, source, dest, lossless):
     raise AssertionError("lossy cwebp is handled by the quality search")
 
 
-def mozjpeg_encode(cjpeg, lib, ppm, sample, quality):
-    fd, name = tempfile.mkstemp(prefix="mj-")
-    os.close(fd)
-    rss_path = Path(name)
+def budget_search(candidates, command, env, dest, target):
+    """Time a fresh ordered search, retaining the first in-budget candidate on disk."""
     started = time.perf_counter()
-    with tempfile.TemporaryDirectory() as directory:
-        dest = Path(directory) / "out.jpg"
-        run = subprocess.run(
-            ["/usr/bin/time", "-f", "%M", "-o", str(rss_path), "--", cjpeg,
-             "-quality", str(quality), "-sample", sample, "-optimize", "-outfile", str(dest), str(ppm)],
-            check=False, capture_output=True, timeout=60,
-            env={**os.environ, "LD_LIBRARY_PATH": lib, "LC_ALL": "C"},
-        )
-        elapsed = round((time.perf_counter() - started) * 1000, 3)
-        text = rss_path.read_text(encoding="utf-8").strip().splitlines()
-        rss_path.unlink(missing_ok=True)
-        if run.returncode != 0 or not text or not text[-1].isdigit():
-            raise SystemExit(f"mozjpeg failed: {run.stderr.decode(errors='replace')}")
-        return dest.read_bytes(), elapsed, int(text[-1])
-
-
-def mozjpeg_choice(cache, cjpeg, lib, ppm, target):
-    if "grid" not in cache:
-        grid = []
-        for sample in ("1x1", "2x2"):
-            for quality in QUALITIES:
-                payload, _elapsed, _rss = mozjpeg_encode(cjpeg, lib, ppm, sample, quality)
-                grid.append((sample, quality, payload))
-        cache["grid"] = grid
-    for sample, quality, payload in cache["grid"]:
-        if len(payload) <= target:
-            return sample, quality
-    return None, None
-
-
-def time_mozjpeg(cjpeg, lib, ppm, choice):
-    sample, quality = choice
-    if sample is None:
-        payload, elapsed, rss = mozjpeg_encode(cjpeg, lib, ppm, "2x2", QUALITIES[-1])
-        return None, None, None, elapsed, rss
-    payload, elapsed, rss = mozjpeg_encode(cjpeg, lib, ppm, sample, quality)
-    return sample, quality, payload, elapsed, rss
-
-
-def cwebp_encode(cwebp, source, quality):
-    fd, name = tempfile.mkstemp(prefix="cw-")
-    os.close(fd)
-    rss_path = Path(name)
-    started = time.perf_counter()
-    with tempfile.TemporaryDirectory() as directory:
-        dest = Path(directory) / "out.webp"
-        run = subprocess.run(
-            ["/usr/bin/time", "-f", "%M", "-o", str(rss_path), "--", cwebp,
-             "-q", str(quality), "-m", "4", "-quiet", str(source), "-o", str(dest)],
-            check=False, capture_output=True, timeout=60, env={**os.environ, "LC_ALL": "C"},
-        )
-        elapsed = round((time.perf_counter() - started) * 1000, 3)
-        text = rss_path.read_text(encoding="utf-8").strip().splitlines()
-        rss_path.unlink(missing_ok=True)
-        if run.returncode != 0 or not text or not text[-1].isdigit():
-            raise SystemExit(f"cwebp failed: {run.stderr.decode(errors='replace')}")
-        return dest.read_bytes(), elapsed, int(text[-1])
-
-
-def cwebp_choice(cache, cwebp, source, target):
-    if "grid" not in cache:
-        grid = []
-        for quality in QUALITIES:
-            payload, _elapsed, _rss = cwebp_encode(cwebp, source, quality)
-            grid.append((quality, payload))
-        cache["grid"] = grid
-    for quality, payload in cache["grid"]:
-        if len(payload) <= target:
-            return quality
-    return None
-
-
-def time_cwebp(cwebp, source, quality):
-    if quality is None:
-        _payload, elapsed, rss = cwebp_encode(cwebp, source, QUALITIES[-1])
-        return None, None, elapsed, rss
-    payload, elapsed, rss = cwebp_encode(cwebp, source, quality)
-    return quality, payload, elapsed, rss
+    peak_rss = 0
+    attempts = 0
+    for candidate in candidates:
+        attempts += 1
+        run, _elapsed, rss = gnu_run(command(candidate, dest), env, 60)
+        peak_rss = max(peak_rss, rss)
+        if run.returncode != 0 or not dest.is_file():
+            raise SystemExit(f"codec candidate failed: {run.stderr.decode(errors='replace')}")
+        if dest.stat().st_size <= target:
+            return candidate, round((time.perf_counter() - started) * 1000, 3), peak_rss, attempts
+        dest.unlink()
+    return None, round((time.perf_counter() - started) * 1000, 3), peak_rss, attempts
 
 
 if __name__ == "__main__":

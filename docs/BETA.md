@@ -10,6 +10,8 @@ The beta is an experimental pre-release. Repository visibility and public distri
 4. Publish only the beta assets that correspond to the verified revision. A beta does not imply public deployment, signed binaries, or a stable release.
 5. Keep physical-device testing open as a beta limitation. A simulated mobile viewport does not count as passing on Android Chrome or iOS Safari. Both remain pending until a real device log exists. Measured peak RSS, codec comparisons, and the Linux gate record are in [BETA-EVIDENCE.md](BETA-EVIDENCE.md).
 
+**Publication blocker:** the archived comparison contains a successful experimental lossy WebP command whose output an independent decoder rejected. Keep publication on hold until this mode rejects undecodable output with a clear failure and emits no file, or explicitly exclude it from the distributed candidate and its support claims. Passing CI for the normal modes alone does not resolve this blocker.
+
 ## Physical device contributions
 
 Test on your actual phone or tablet, using the exact beta preview or the matching CI preview artifact hosted over HTTP(S). Use only fixtures you are allowed to share. Start with small synthetic JPEG, PNG, and WebP files.
