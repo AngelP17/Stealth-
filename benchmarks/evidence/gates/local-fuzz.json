@@ -1,0 +1,25 @@
+{
+  "schema": "stealth-local-fuzz-v1",
+  "crate_revision": "9abb2bae855a93af6f15aebc4eee6b52d133006b",
+  "note": "Short local libFuzzer runs after the targets were seeded. They are not the CI durations. Both exited 0 with no sanitizer or invariant failure. The coverage-guided workflow still runs compress for 60s and exhaust for 45s.",
+  "runs": [
+    {
+      "target": "exhaust",
+      "executions": 1057048,
+      "seconds": 16,
+      "max_len": 65536,
+      "rss_limit_mb": 2048,
+      "seed": 12345,
+      "exit_code": 0
+    },
+    {
+      "target": "compress",
+      "executions": 3530,
+      "seconds": 21,
+      "max_len": 65536,
+      "rss_limit_mb": 4096,
+      "seed": 12345,
+      "exit_code": 0
+    }
+  ]
+}

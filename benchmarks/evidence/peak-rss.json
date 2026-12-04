@@ -1,0 +1,101 @@
+{
+  "schema": "stealth-peak-rss-v1",
+  "revision": "9abb2bae855a93af6f15aebc4eee6b52d133006b",
+  "binary_sha256": "2a603fc5a27e628d69dd0ba952ac9f06662860f5dc3537cf196df13c061d6c00",
+  "binary_version": "stealth-cli 0.2.0-beta.1",
+  "rss_method": "GNU time %M, kernel max resident set in KiB (VmHWM)",
+  "environment": {
+    "platform": "Linux-6.12.115+-x86_64-with-glibc2.39",
+    "python": "3.12.3",
+    "pillow": "11.3.0",
+    "logical_cpus": 4,
+    "gnu_time": "time (GNU Time) UNKNOWN"
+  },
+  "note": "Peak RSS is one run on this machine. It is not an allocator profile, a sandbox limit, or a cross-platform budget.",
+  "cases": [
+    {
+      "case": "png-64x48",
+      "input_bytes": 3517,
+      "input_sha256": "06e877448c5955b5d94f55cdadfc9bda15133027724b0967dd17b55786ca4708",
+      "dimensions": [
+        64,
+        48
+      ],
+      "format": "png",
+      "target_bytes": 500000,
+      "elapsed_ms": 5.428,
+      "peak_rss_kib": 4032,
+      "exit_code": 0,
+      "output_bytes": 3200,
+      "output_sha256": "348dc9600dbdbbc71a484861e05e407728841755cc6b21b9cff25aa62d76c9cc",
+      "status": "ok"
+    },
+    {
+      "case": "jpeg-640x480",
+      "input_bytes": 131942,
+      "input_sha256": "629a87dc99def0374d21029c911beda0ac3c53226ae9ff27761a926a2d6486be",
+      "dimensions": [
+        640,
+        480
+      ],
+      "format": "jpeg",
+      "target_bytes": 150000,
+      "elapsed_ms": 55.55,
+      "peak_rss_kib": 5300,
+      "exit_code": 0,
+      "output_bytes": 128407,
+      "output_sha256": "4191d3e31184010808c655f77e6540334065dcf7db0e84b539f51b8e854970bd",
+      "status": "ok"
+    },
+    {
+      "case": "jpeg-1600x1200",
+      "input_bytes": 1057246,
+      "input_sha256": "c20cc15c5d383912e734cbc77858ef62727b311309849b14fc8f45f1e29849ae",
+      "dimensions": [
+        1600,
+        1200
+      ],
+      "format": "jpeg",
+      "target_bytes": 400000,
+      "elapsed_ms": 210.261,
+      "peak_rss_kib": 12304,
+      "exit_code": 0,
+      "output_bytes": 392252,
+      "output_sha256": "d1f15431f4917db23cb826e938187661334196b6dcdd2ecfc7bbc70f52f532a4",
+      "status": "ok"
+    },
+    {
+      "case": "png-2048x1536",
+      "input_bytes": 1406386,
+      "input_sha256": "772d600795a3075d237c52e12bb377c445418ee64d2e84a508d208e655eef8a8",
+      "dimensions": [
+        2048,
+        1536
+      ],
+      "format": "png",
+      "target_bytes": 8000000,
+      "elapsed_ms": 495.544,
+      "peak_rss_kib": 16736,
+      "exit_code": 0,
+      "output_bytes": 1136425,
+      "output_sha256": "0a2d9e6e1784c7887559dfd94f974f3a6c84f09261c7a15abe49c9e47cc41eef",
+      "status": "ok"
+    },
+    {
+      "case": "hostile-100000x100000",
+      "input_bytes": 69,
+      "input_sha256": "1915729c114a379e636258a7e8c71b1fcadae93ae4741d06f3326b19b47bfbef",
+      "dimensions_claimed": [
+        100000,
+        100000
+      ],
+      "format": "png",
+      "target_bytes": 100000,
+      "elapsed_ms": 2.42,
+      "peak_rss_kib": 3524,
+      "exit_code": 1,
+      "status": "rejected",
+      "published_output": false
+    }
+  ]
+}

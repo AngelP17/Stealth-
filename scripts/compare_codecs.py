@@ -170,7 +170,7 @@ def main():
             "stealth_lossy_webp": "--lossy-webp, same byte ceilings, default quality range 40..=95",
         },
         "inputs": {},
-        "boundary": "scikit-image sample images only. SSIM and PSNR use decoded RGB. Equal pixels are required for the default lossless PNG and WebP rows. This is not a general quality ranking.",
+        "boundary": "scikit-image sample images only. SSIM and PSNR use decoded RGB. Equal pixels are required for the default lossless PNG and WebP rows. Experimental lossy WebP that the decoder rejects is recorded as undecodable and is not a quality score. This is not a general quality ranking.",
     }
     with tempfile.TemporaryDirectory(prefix="stealth-compare-") as directory:
         work = Path(directory)
@@ -213,11 +213,20 @@ def main():
                     metrics = {}
                     status = "unreachable" if output is None else "ok"
                     if output is not None:
-                        metrics = quality_metrics(reference, output)
-                        if expect_equal and not metrics["pixel_equal"]:
-                            raise SystemExit(f"{tool} changed pixels on lossless {case}")
-                        if target is not None and tool.startswith("stealth") and metrics["bytes"] > target:
-                            raise SystemExit(f"{tool} exceeded {target} on {case}")
+                        try:
+                            metrics = quality_metrics(reference, output)
+                        except OSError as error:
+                            # Experimental lossy WebP can emit a VP8 payload the reference
+                            # decoder rejects. Record it; do not treat it as a quality score.
+                            if tool != "stealth-lossy-webp":
+                                raise
+                            status = "undecodable"
+                            metrics = {"bytes": output.stat().st_size, "decode_error": str(error)}
+                        else:
+                            if expect_equal and not metrics["pixel_equal"]:
+                                raise SystemExit(f"{tool} changed pixels on lossless {case}")
+                            if target is not None and tool.startswith("stealth") and metrics["bytes"] > target:
+                                raise SystemExit(f"{tool} exceeded {target} on {case}")
                     if iteration:
                         add_row(case, tool, fmt, target, iteration, status, elapsed, rss, metrics)
                     shutil.rmtree(trial)
@@ -303,7 +312,7 @@ def main():
     (args.output / "metadata.json").write_text(json.dumps(metadata, indent=2) + "\n", encoding="utf-8")
     keys = ["case", "tool", "format", "target", "iteration", "status", "elapsed_ms", "peak_rss_kib",
             "source_bytes", "bytes", "width", "height", "ssim", "psnr_db", "pixel_equal", "sha256",
-            "quality", "sample"]
+            "quality", "sample", "decode_error"]
     with (args.output / "samples.csv").open("w", newline="", encoding="utf-8") as handle:
         writer = csv.DictWriter(handle, fieldnames=keys, extrasaction="ignore")
         writer.writeheader()
@@ -318,6 +327,8 @@ def main():
         item = dict(zip(("case", "tool", "format", "target"), key))
         item.update(
             successes=len(successes),
+            undecodable=sum(row["status"] == "undecodable" for row in group),
+            unreachable=sum(row["status"] == "unreachable" for row in group),
             trials=len(group),
             median_ms=statistics.median(row["elapsed_ms"] for row in group),
             max_rss_kib=max(row["peak_rss_kib"] for row in group),

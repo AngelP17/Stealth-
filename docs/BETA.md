@@ -8,7 +8,7 @@ The beta is an experimental pre-release. Repository visibility and public distri
 2. Build the locked WASM adapter. Run the Chromium, Firefox, and WebKit desktop/mobile viewport jobs on the same revision, including real downloads, mixed-batch reporting, and failure cases.
 3. Verify the strict byte ceiling, actual decoding, report consistency, and explicit unreachable failures. Any new lossy codec mode must be opt-in and must preserve lossless defaults. Do not claim new codec support or performance changes until its exact revision has evidence.
 4. Publish only the beta assets that correspond to the verified revision. A beta does not imply public deployment, signed binaries, or a stable release.
-5. Keep physical-device testing open as a beta limitation. A simulated mobile viewport does not count as passing on Android Chrome or iOS Safari.
+5. Keep physical-device testing open as a beta limitation. A simulated mobile viewport does not count as passing on Android Chrome or iOS Safari. Both remain pending until a real device log exists. Measured peak RSS, codec comparisons, and the Linux gate record are in [BETA-EVIDENCE.md](BETA-EVIDENCE.md).
 
 ## Physical device contributions
 
