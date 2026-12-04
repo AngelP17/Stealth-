@@ -13,7 +13,7 @@ permissions:
 jobs:
   fuzz:
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
         with:
@@ -36,7 +36,8 @@ jobs:
           mkdir -p validation
           rustc --version | tee validation/fuzz-toolchain.txt
           cargo fuzz --version | tee -a validation/fuzz-toolchain.txt
-          cargo fuzz run compress -- -max_total_time=90 -max_len=65536 -timeout=15 -rss_limit_mb=4096 -seed=12345 2>&1 | tee validation/fuzz.log
+          cargo fuzz run compress -- -max_total_time=60 -max_len=65536 -timeout=15 -rss_limit_mb=4096 -seed=12345 2>&1 | tee validation/fuzz-compress.log
+          cargo fuzz run exhaust -- -max_total_time=45 -max_len=65536 -timeout=10 -rss_limit_mb=2048 -seed=12345 2>&1 | tee validation/fuzz-exhaust.log
       - uses: actions/upload-artifact@v4
         if: always()
         with:

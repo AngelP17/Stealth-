@@ -1,0 +1,11 @@
+# Experimental PQC proof environment. Exact pins, resolved 2026-12-04.
+# The image digest is immutable. Package versions must match the Debian package
+# strings below; apt is not allowed to select a newer candidate.
+image=debian:13-slim@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0
+openssl=3.5.10-1~deb13u1
+libssl3t64=3.5.10-1~deb13u1
+python3=3.13.5-1
+python3_minimal=3.13.5-1
+python3_13=3.13.5-2+deb13u5
+openssl_version=OpenSSL 3.5.10 1 Dec 2026 (Library: OpenSSL 3.5.10 1 Dec 2026)
+python_version=Python 3.13.5

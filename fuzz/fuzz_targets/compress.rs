@@ -16,6 +16,12 @@ fuzz_target!(|data: &[u8]| {
     options.min_quality = 1 + data[3] % 95;
     options.allow_resize = data[4] & 1 != 0;
     options.flatten_alpha = data[4] & 2 != 0;
+    if format == Format::Png && data[4] & 4 != 0 {
+        options.palette_colors = Some(16);
+    }
+    if format == Format::Webp && data[4] & 8 != 0 {
+        options.lossy_webp = true;
+    }
     options.min_short_edge = 16;
     match compress(&data[5..], options) {
         Ok(output) => {

@@ -1,6 +1,14 @@
 # Experimental post-quantum artifact verification
 
-Run with Python 3.9+ and OpenSSL 3.5+:
+The CI proof runs only inside the pinned environment in [scripts/pqc-environment.lock](../scripts/pqc-environment.lock):
+
+```sh
+sh scripts/run_pqc_proof.sh
+```
+
+That container is `debian:13-slim` at a recorded image digest, with exact `openssl`, `libssl3t64`, `python3`, `python3-minimal`, and `python3.13` package versions. The job fails if `openssl version` or `python3 --version` disagrees with the lock. A floating `debian:13-slim` tag or an unpinned `apt-get install openssl` is not the proof environment.
+
+The same proof script can be run directly where OpenSSL 3.5+ and Python 3.9+ are already installed:
 
 ```sh
 python3 scripts/pqc_release_proof.py

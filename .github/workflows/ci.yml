@@ -23,6 +23,9 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
         with:
           components: rustfmt, clippy
+      - name: Install GNU time for peak RSS checks
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y time
       - uses: Swatinem/rust-cache@v2
       # Plain `cargo test` (not --all-targets): the custom benchmark target would otherwise run
       # in debug mode and take about a minute per OS.
