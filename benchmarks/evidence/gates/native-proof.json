@@ -1,0 +1,1 @@
+{"schema_version": 1, "scope": "native-cli-contract", "status": "pass", "checks": [{"suite": "beta_proof", "status": "pass", "exit_code": 0}, {"suite": "cli", "status": "pass", "exit_code": 0}]}

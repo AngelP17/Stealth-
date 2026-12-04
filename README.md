@@ -40,7 +40,7 @@ Use the extracted binary (./stealth or .\stealth.exe if not on PATH). Decimal KB
 
 ## Limitations
 
-Not a global optimizer; narrow feasible quality ranges may be missed. No ICC color management, animated input, or guarantee of perceptual quality. Memory caps constrain inputs, not total RSS. Benchmark timing includes process startup and I/O. Fuzzing is not proof of safety. Windows reserved names and long paths have regression coverage; see [claims and limitations](docs/CLAIMS.md). No macOS Intel or Linux ARM binary in this release.
+Not a global optimizer; narrow feasible quality ranges may be missed. No ICC color management, animated input, or guarantee of perceptual quality. Input byte caps are not a process-memory cap; measured peak RSS for specific fixtures is in [beta evidence](docs/BETA-EVIDENCE.md). Benchmark timing includes process startup and I/O. Fuzzing is not proof of safety. Experimental lossy WebP on the scikit-image corpus included an undecodable file and very low SSIM. Windows reserved names and long paths have regression coverage; see [claims and limitations](docs/CLAIMS.md). No macOS Intel or Linux ARM binary in this release.
 
 ## License
 
@@ -50,4 +50,4 @@ Stealth's original source is available under the [MIT License](LICENSE). Third-p
 
 The source is a v0.2.0-beta.1 candidate, not a published or validated beta until the release gates pass. Lossy WebP is experimental and limits encoding frames to 4 million pixels; downscaling remains opt-in.
 
-The independent [web workspace](web/README.md) uses the same engine through WebAssembly in a dedicated worker. Build and browser validation are separate from the native v0.1.0 release. Chromium, Firefox and WebKit desktop/mobile viewport jobs passed on the tested revision; physical-device testing is still open. See [beta gates and test instructions](docs/BETA.md). No public deployment is configured.
+The independent [web workspace](web/README.md) uses the same engine through WebAssembly in a dedicated worker. Build and browser validation are separate from the native v0.1.0 release. Chromium, Firefox and WebKit desktop/mobile viewport jobs passed on an earlier tested revision; physical Android Chrome and physical iOS Safari are still pending. See [beta gates](docs/BETA.md) and [candidate evidence](docs/BETA-EVIDENCE.md). No public deployment is configured.

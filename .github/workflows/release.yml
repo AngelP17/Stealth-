@@ -36,52 +36,97 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           key: release-${{ matrix.target }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install GNU time for peak RSS checks
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y time
       - name: Test release source
         run: cargo test --workspace --locked
       - run: cargo build --release --locked -p stealth-cli --target ${{ matrix.target }}
-      - name: Smoke test release executable
+      - name: Package the binary and smoke-test it before upload
         shell: bash
         run: |
-          "target/${{ matrix.target }}/release/${{ matrix.binary }}" --version
-          "target/${{ matrix.target }}/release/${{ matrix.binary }}" --help
+          python scripts/release_artifact.py pack \
+            --binary "target/${{ matrix.target }}/release/${{ matrix.binary }}" \
+            --license LICENSE \
+            --zip "stealth-${{ matrix.target }}.zip" \
+            --checksum "stealth-${{ matrix.target }}.sha256"
       - uses: actions/upload-artifact@v4
         with:
           name: stealth-${{ matrix.target }}
-          path: target/${{ matrix.target }}/release/${{ matrix.binary }}
+          path: |
+            stealth-${{ matrix.target }}.zip
+            stealth-${{ matrix.target }}.sha256
           if-no-files-found: error
-          retention-days: 7
-  package:
+          retention-days: 14
+  verify:
     needs: build
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            target: x86_64-unknown-linux-gnu
+          - os: macos-latest
+            target: aarch64-apple-darwin
+          - os: windows-latest
+            target: x86_64-pc-windows-msvc
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/download-artifact@v4
+        with:
+          name: stealth-${{ matrix.target }}
+          path: downloaded
+      - name: Recompute the checksum and run the packaged binary
+        shell: bash
+        run: |
+          python scripts/release_artifact.py verify \
+            --zip "downloaded/stealth-${{ matrix.target }}.zip" \
+            --checksum "downloaded/stealth-${{ matrix.target }}.sha256"
+  package:
+    needs: verify
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
       - uses: actions/download-artifact@v4
         with:
           pattern: stealth-*
           path: artifacts
-      - name: Package and checksum
+      - name: Assemble independently verified archives
         shell: bash
         run: |
           set -euo pipefail
           mkdir dist
           for target in x86_64-unknown-linux-gnu aarch64-apple-darwin x86_64-pc-windows-msvc; do
-            dir="artifacts/stealth-$target"
-            binary=stealth
-            if [[ "$target" == *windows* ]]; then binary=stealth.exe; fi
-            test -s "$dir/$binary"
-            if [[ "$binary" == stealth ]]; then chmod +x "$dir/$binary"; fi
-            cp LICENSE "$dir/LICENSE"
-            (cd "$dir" && zip -q "../../dist/stealth-$target.zip" "$binary" LICENSE)
-            unzip -t "dist/stealth-$target.zip"
+            python scripts/release_artifact.py verify \
+              --zip "artifacts/stealth-$target/stealth-$target.zip" \
+              --checksum "artifacts/stealth-$target/stealth-$target.sha256" \
+              --no-smoke
+            cp "artifacts/stealth-$target/stealth-$target.zip" "dist/stealth-$target.zip"
           done
-          (cd dist && sha256sum *.zip > SHA256SUMS && sha256sum -c SHA256SUMS)
-          mkdir smoke
-          unzip -q dist/stealth-x86_64-unknown-linux-gnu.zip -d smoke
-          test -x smoke/stealth
-          smoke/stealth --version
+          python scripts/release_artifact.py verify \
+            --zip dist/stealth-x86_64-unknown-linux-gnu.zip \
+            --checksum artifacts/stealth-x86_64-unknown-linux-gnu/stealth-x86_64-unknown-linux-gnu.sha256
+          jq -n --arg commit "$GITHUB_SHA" --arg ref "$GITHUB_REF" \
+            --arg run "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" \
+            '{commit: $commit, ref: $ref, workflow_run: $run, published: false, signed_attestation: false, physical_android_chrome: "pending", physical_ios_safari: "pending"}' \
+            > dist/CANDIDATE.json
+          (cd dist && sha256sum *.zip CANDIDATE.json > SHA256SUMS && sha256sum -c SHA256SUMS)
       - uses: actions/upload-artifact@v4
         with:
           name: release-dry-run
@@ -118,6 +163,9 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p beta-evidence
+          jq -n --arg sha "$GITHUB_SHA" --arg ref "$GITHUB_REF" \
+            '{candidate_sha:$sha, ref:$ref, published:false, physical_android_chrome:"pending", physical_ios_safari:"pending"}' \
+            > beta-evidence/candidate.json
           native=0
           browser=0
           cargo audit --file Cargo.lock --json > beta-evidence/native-audit.json || native=$?
@@ -198,7 +246,7 @@ jobs:
           unzip -t dist/stealth-beta-evidence.zip
           jq -n --arg commit "$GITHUB_SHA" --arg ref "$GITHUB_REF" \
             --arg run "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" \
-            '{commit: $commit, ref: $ref, workflow_run: $run, signed_attestation: false}' > dist/BUILD-EVIDENCE.json
+            '{commit: $commit, ref: $ref, workflow_run: $run, published: false, signed_attestation: false, physical_android_chrome: "pending", physical_ios_safari: "pending"}' > dist/BUILD-EVIDENCE.json
           (cd dist && sha256sum *.zip BUILD-EVIDENCE.json > SHA256SUMS && sha256sum -c SHA256SUMS)
       - name: Create release
         shell: bash

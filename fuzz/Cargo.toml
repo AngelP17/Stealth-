@@ -20,4 +20,11 @@ test = false
 doc = false
 bench = false
 
+[[bin]]
+name = "exhaust"
+path = "fuzz_targets/exhaust.rs"
+test = false
+doc = false
+bench = false
+
 [workspace]
