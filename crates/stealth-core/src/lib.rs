@@ -136,6 +136,8 @@ pub enum Error {
     LossyWebpTooLarge,
     #[error("lossy WebP encoder error: {0}")]
     LossyWebp(String),
+    #[error("experimental lossy WebP produced output an independent decoder rejected ({0}); no file was written, use lossless WebP")]
+    LossyWebpUndecodable(String),
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -306,14 +308,33 @@ impl Codec for LossyWebp {
             method: 2,
             ..webp_rust::LossyEncodingConfig::default()
         };
-        webp_rust::encoder::encode_lossy_rgba_to_webp_with_config(
+        let bytes = webp_rust::encoder::encode_lossy_rgba_to_webp_with_config(
             rgba.width() as usize,
             rgba.height() as usize,
             rgba.as_raw(),
             &config,
         )
-        .map_err(|error| Error::LossyWebp(error.to_string()))
+        .map_err(|error| Error::LossyWebp(error.to_string()))?;
+        verify_lossy_webp(&bytes, rgba.width(), rgba.height())?;
+        Ok(bytes)
     }
+}
+
+/// The lossy encoder is experimental, so every candidate is decoded by the
+/// independent `image-webp` decoder before it can be returned. Undecodable or
+/// mis-sized output is a hard failure, never a file on disk.
+fn verify_lossy_webp(bytes: &[u8], width: u32, height: u32) -> Result<(), Error> {
+    let undecodable = |reason: String| Error::LossyWebpUndecodable(reason);
+    let decoder =
+        WebPDecoder::new(std::io::Cursor::new(bytes)).map_err(|e| undecodable(e.to_string()))?;
+    let (w, h) = decoder.dimensions();
+    if (w, h) != (width, height) {
+        return Err(undecodable(format!(
+            "decoded as {w}x{h}, expected {width}x{height}"
+        )));
+    }
+    DynamicImage::from_decoder(decoder).map_err(|e| undecodable(e.to_string()))?;
+    Ok(())
 }
 
 #[derive(Debug)]
@@ -563,6 +584,30 @@ pub fn compress(input: &[u8], options: Options) -> Result<Encoded, Error> {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn lossy_webp_guard_rejects_undecodable_output() {
+        use super::{verify_lossy_webp, Chroma, Codec, Error, LossyWebp};
+        let image = image::DynamicImage::ImageRgba8(image::RgbaImage::from_fn(32, 24, |x, y| {
+            image::Rgba([(x * 8) as u8, (y * 10) as u8, 128, 255])
+        }));
+        let good = LossyWebp.encode(&image, 75, Chroma::Full).unwrap();
+        verify_lossy_webp(&good, 32, 24).unwrap();
+        assert!(matches!(
+            verify_lossy_webp(&good, 31, 24),
+            Err(Error::LossyWebpUndecodable(_))
+        ));
+        for cut in [good.len() / 2, 20, 0] {
+            assert!(matches!(
+                verify_lossy_webp(&good[..cut], 32, 24),
+                Err(Error::LossyWebpUndecodable(_))
+            ));
+        }
+        let mut corrupt = good.clone();
+        let end = corrupt.len();
+        corrupt[30..end].iter_mut().for_each(|b| *b = 0xFF);
+        assert!(verify_lossy_webp(&corrupt, 32, 24).is_err());
+    }
+
     use super::*;
 
     struct NonMonotonic;
