@@ -13,4 +13,4 @@ Exit codes: 0 all succeeded; 1 at least one input failed; 2 argument or batch se
 
 The target is a ceiling, not a requested exact size or guarantee of reduction compared with the source. Quality is an encoder setting, not a perceptual quality score.
 
-See HANDOFF.md for validation steps and limitations.
+See [VALIDATION.md](VALIDATION.md) and [CLAIMS.md](CLAIMS.md) for what was tested and the limits.
